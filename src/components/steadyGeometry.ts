@@ -80,3 +80,18 @@ export function nearest(
   }
   return { t: bestT, dist: bestDist }
 }
+
+/** Shorter canvas side, in pixels, at which the corridor has its base width. */
+const CORRIDOR_REF_PX = 600
+/** The corridor never shrinks below this fraction of its base width, so the task stays possible on a small screen. */
+const CORRIDOR_MIN_SCALE = 0.5
+
+/**
+ * Corridor half-width for a canvas of `width`×`height` pixels. The path is
+ * stretched to fill the canvas, so the corridor has to scale with it: a fixed
+ * pixel width would get wider relative to the path whenever the canvas shrinks
+ * (browser zoom, a smaller window), making the task easier.
+ */
+export function corridorHalfWidth(basePx: number, width: number, height: number): number {
+  return basePx * Math.max(CORRIDOR_MIN_SCALE, Math.min(width, height) / CORRIDOR_REF_PX)
+}

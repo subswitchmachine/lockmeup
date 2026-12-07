@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { catmullRom, nearest, pathLengths, type Pt } from './steadyGeometry'
+import { catmullRom, corridorHalfWidth, nearest, pathLengths, type Pt } from './steadyGeometry'
 
 describe('catmullRom', () => {
   it('passes through the first and last control points', () => {
@@ -130,5 +130,25 @@ describe('nearest', () => {
     // (8, 1) is near the bottom segment, not the vertical one.
     const r = nearest(corner, lens.cum, lens.total, 8, 1)
     expect(r.dist).toBeCloseTo(1, 5)
+  })
+})
+
+describe('corridorHalfWidth', () => {
+  it('uses the base width on a reference-size canvas', () => {
+    expect(corridorHalfWidth(24, 900, 600)).toBe(24)
+  })
+
+  it('keeps the same proportion to the canvas when it shrinks or grows', () => {
+    // Zooming the page in by 1.5x shrinks the canvas by 1.5x in CSS pixels.
+    expect(corridorHalfWidth(24, 1200, 800) / 800).toBeCloseTo(corridorHalfWidth(24, 800, 533.3) / 533.3, 5)
+    expect(corridorHalfWidth(24, 1800, 1200)).toBe(48)
+  })
+
+  it('follows the shorter side', () => {
+    expect(corridorHalfWidth(24, 300, 900)).toBe(corridorHalfWidth(24, 900, 300))
+  })
+
+  it('stops shrinking at half the base width', () => {
+    expect(corridorHalfWidth(24, 100, 100)).toBe(12)
   })
 })

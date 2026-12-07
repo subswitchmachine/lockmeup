@@ -3,7 +3,7 @@ import type { SteadyDifficulty, SteadyPunishment } from '../lib/tasks'
 import { pick } from '../lib/random'
 import { ProceedPanel } from './ProceedPanel'
 import { SlideBackdrop } from './SlideBackdrop'
-import { catmullRom, nearest, pathLengths, type Pt } from './steadyGeometry'
+import { catmullRom, corridorHalfWidth, nearest, pathLengths, type Pt } from './steadyGeometry'
 
 // Paths in normalised [0,1]×[0,1] space — selected randomly at mount.
 const PATHS: Pt[][] = [
@@ -23,7 +23,8 @@ const PATHS: Pt[][] = [
   catmullRom([[0.05,0.62],[0.22,0.38],[0.42,0.65],[0.62,0.35],[0.82,0.62],[0.95,0.4]]),
 ]
 
-// Half-width of the corridor in pixels at each difficulty.
+// Half-width of the corridor at each difficulty, in pixels on a reference-size
+// canvas — corridorHalfWidth() scales it with the real canvas.
 const HALF_PX: Record<SteadyDifficulty, number> = { easy: 40, normal: 24, hard: 13 }
 
 // Draw the path from t=0 to t=progress on an already-open ctx path.
@@ -64,6 +65,10 @@ export function SteadyTask({ difficulty, punishment, hideDetails, slideMs, nextL
   const prevTRef = useRef(-1)  // t along path from the previous frame, -1 = unset
   const activeRef = useRef(false) // true once finger starts near the progress frontier
   const downRef = useRef(false)
+  // True from a wall touch until the pointer is back inside the corridor, so one
+  // excursion is punished once — however long it lasts or however often the
+  // pointer is pressed again while still outside.
+  const outRef = useRef(false)
   const flashRef = useRef(0)   // ms remaining in punishment flash
   const errorsRef = useRef(0)
   const punishRef = useRef(punishment)
@@ -80,6 +85,7 @@ export function SteadyTask({ difficulty, punishment, hideDetails, slideMs, nextL
     errorsRef.current = 0
     prevTRef.current = -1
     activeRef.current = false
+    outRef.current = false
 
     const canvas = canvasRef.current
     if (!canvas) return
@@ -103,8 +109,8 @@ export function SteadyTask({ difficulty, punishment, hideDetails, slideMs, nextL
       const W = canvas.width, H = canvas.height
       const px: Pt[] = norm.map(([x,y]) => [x*W, y*H])
       const { total, cum } = pathLengths(px)
-      const hw = HALF_PX[difficulty]
-      const probeR = Math.max(6, hw * 0.5)
+      const hw = corridorHalfWidth(HALF_PX[difficulty], W, H)
+      const probeR = hw * 0.5
       const wallDist = hw - probeR  // distance at which the probe circle touches the wall
 
       // ── update ──
@@ -112,7 +118,8 @@ export function SteadyTask({ difficulty, punishment, hideDetails, slideMs, nextL
         const [qx, qy] = ptrRef.current
         const { t, dist } = nearest(px, cum, total, qx, qy)
         if (dist > wallDist) {
-          if (flashRef.current <= 0) {
+          if (!outRef.current) {
+            outRef.current = true
             errorsRef.current++
             flashRef.current = 500
             prevTRef.current = -1
@@ -125,6 +132,7 @@ export function SteadyTask({ difficulty, punishment, hideDetails, slideMs, nextL
             }
           }
         } else if (total > 0) {
+          outRef.current = false
           // Only count movement once the finger starts within wallDist pixels of the frontier.
           // This prevents clicking ahead and filling progress from the wrong position.
           if (!activeRef.current && Math.abs(t - progressRef.current) * total <= wallDist) {

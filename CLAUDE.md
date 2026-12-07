@@ -102,6 +102,8 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - `progressRef` tracks 0→1 along the path; only forward movement counts
 - `activeRef` prevents teleport: a drag session only contributes once it starts within `wallDist` of the current frontier
 - `wallDist = hw - probeR` — collision is edge-of-circle, not pointer centre
+- Corridor width scales with the canvas (`corridorHalfWidth()`), so zooming or shrinking the window can't widen it relative to the path
+- `outRef` punishes a wall touch once per excursion: it re-arms only when the pointer is back inside the corridor
 
 ### Camera / capture
 
