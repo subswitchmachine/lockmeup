@@ -14,6 +14,8 @@ import { SharedLogViewer } from './components/SharedLogViewer'
 import { SessionHistory } from './components/SessionHistory'
 import { AboutModal } from './components/AboutModal'
 import { hasSeenAbout, markAboutSeen } from './lib/aboutSeen'
+import { PatchNotesModal } from './components/PatchNotesModal'
+import { hasUnseenPatchNotes, markPatchNotesSeen } from './lib/patchNotes'
 import { DEFAULT_CONFIG } from './lib/captureConfig'
 import {
   draftToSpec,
@@ -68,6 +70,11 @@ function App() {
   // True until the intro has been dismissed once on this device; opens the
   // About modal by itself on a first visit.
   const [firstVisit, setFirstVisit] = useState(() => !hasSeenAbout())
+  const [showPatchNotes, setShowPatchNotes] = useState(false)
+  // Drives the dot on the Patch notes button. A first-time visitor has nothing
+  // to catch up on, so the dot is held back and the notes are marked read when
+  // the intro is dismissed.
+  const [patchNotesUnseen, setPatchNotesUnseen] = useState(() => hasUnseenPatchNotes())
   // Mirror default: on for selfie cams and desktop webcams (browser usually
   // reports no facingMode), off for rear-facing mobile cameras. The toolbar
   // button stores an explicit override that wins over the default.
@@ -430,9 +437,19 @@ function App() {
     (firstVisit && !lockbox.loading && imagesReady && !lockbox.meta && incomingLog === null)
   const closeAbout = () => {
     setShowAbout(false)
+    if (firstVisit) {
+      markPatchNotesSeen()
+      setPatchNotesUnseen(false)
+    }
     setFirstVisit(false)
     markAboutSeen()
   }
+  const openPatchNotes = () => {
+    setShowPatchNotes(true)
+    markPatchNotesSeen()
+    setPatchNotesUnseen(false)
+  }
+  const showPatchDot = patchNotesUnseen && !firstVisit
 
   return (
     <div className="app">
@@ -442,6 +459,12 @@ function App() {
           <div className="app-header-links">
             <button type="button" className="about-link" onClick={() => setShowAbout(true)}>
               About
+            </button>
+            <button type="button" className="about-link patch-notes-link" onClick={openPatchNotes}>
+              Patch notes
+              {showPatchDot && (
+                <span className="patch-notes-dot" role="img" aria-label="New patch notes" title="New patch notes" />
+              )}
             </button>
             <a
               className="about-link discord-link"
@@ -475,6 +498,7 @@ function App() {
       </header>
       {body}
       {aboutOpen && <AboutModal onClose={closeAbout} />}
+      {showPatchNotes && !aboutOpen && <PatchNotesModal onClose={() => setShowPatchNotes(false)} />}
     </div>
   )
 }

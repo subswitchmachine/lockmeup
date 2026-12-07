@@ -25,7 +25,7 @@ npm run preview    # serve the production build
 
 3. **Locked / Revealed** — driven entirely by `useLockbox`. If frames are `null` the lock is active and `TaskRunner` renders the current task. Once all tasks complete (or `maxTotalMs` elapses), `useLockbox` decrypts the frames and `RevealedPanel` shows them.
 
-PreviewScreen (try a task without locking) is a full-screen takeover rendered before these three phases are checked. `AboutModal` describes the app; it opens by itself on a first visit (flag in localStorage via `aboutSeen.ts`) and again from the header's About button.
+PreviewScreen (try a task without locking) is a full-screen takeover rendered before these three phases are checked. `AboutModal` describes the app; it opens by itself on a first visit (flag in localStorage via `aboutSeen.ts`) and again from the header's About button. `PatchNotesModal`, next to it, lists the entries in `src/lib/patchNotes.ts`; a green dot shows on its button until the newest entry has been opened. **Add an entry there for every user-visible change** (new `id`, at the top).
 
 ### Key files
 
@@ -39,6 +39,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/lockStore.ts` | IndexedDB read/write, AES-GCM encrypt/decrypt via `crypto.ts` |
 | `src/lib/shareConfig.ts` | Share code encode/decode (base64 + rot13 obfuscation, not encryption) |
 | `src/lib/trustedTime.ts` | External time fetch to resist clock manipulation |
+| `src/lib/patchNotes.ts` | Patch notes entries and the seen flag (localStorage) |
 | `src/lib/puzzleImages.ts` | Registry of bundled images used by puzzle tasks |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |

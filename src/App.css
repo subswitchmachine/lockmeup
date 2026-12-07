@@ -15,6 +15,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  /* On a narrow phone the links drop below the title instead of overflowing. */
+  flex-wrap: wrap;
 }
 
 .app-header h1 {
@@ -1707,6 +1709,18 @@
   display: inline-flex;
   align-items: center;
   padding: 3px 7px;
+}
+
+.patch-notes-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.patch-notes-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pass);
 }
 
 .about-body {

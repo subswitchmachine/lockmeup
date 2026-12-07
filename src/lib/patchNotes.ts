@@ -1,0 +1,61 @@
+/**
+ * The patch notes shown in the header's "Patch notes" modal, newest first, and
+ * the flag that drives the "unread" dot next to it.
+ *
+ * To announce a change, add an entry at the top with a new `id`. Ids are stored
+ * on users' devices, so never change or reuse one.
+ */
+
+export interface PatchNote {
+  /** Stable identifier, stored to remember what the user has read. */
+  id: string
+  /** Release date as shown to the user. */
+  date: string
+  changes: { title: string; detail: string }[]
+}
+
+export const PATCH_NOTES: PatchNote[] = [
+  {
+    id: '2026-12-07',
+    date: '7 December 2026',
+    changes: [
+      {
+        title: 'Hidden lengths are really hidden',
+        detail:
+          'When a task hides its timer or repetition count, it no longer shows a progress bar or ring filling up, which gave away roughly how much was left. This covers the typing, tap, hold and hold-still tasks. The typing task now counts the lines you have written, with no total.',
+      },
+      {
+        title: 'Steady hand: zooming no longer makes it easier',
+        detail:
+          'The corridor used to stay the same width while the path shrank when you zoomed the page in or made the window smaller. It now scales with the path. On phones and small windows the corridor is narrower than it used to be.',
+      },
+      {
+        title: 'Steady hand: one touch, one penalty',
+        detail:
+          'Touching the wall could be punished a second time if you pressed again, or simply waited, before moving back onto the path. Each touch now counts once.',
+      },
+    ],
+  },
+]
+
+const KEY = 'lockmeup:patch-notes-seen'
+
+/** True when the newest entry is one this device hasn't opened the notes for. */
+export function hasUnseenPatchNotes(): boolean {
+  if (PATCH_NOTES.length === 0) return false
+  try {
+    return localStorage.getItem(KEY) !== PATCH_NOTES[0].id
+  } catch {
+    // Storage unavailable: we could never clear the dot, so don't show it.
+    return false
+  }
+}
+
+export function markPatchNotesSeen(): void {
+  if (PATCH_NOTES.length === 0) return
+  try {
+    localStorage.setItem(KEY, PATCH_NOTES[0].id)
+  } catch {
+    // Nothing to do — see above.
+  }
+}
