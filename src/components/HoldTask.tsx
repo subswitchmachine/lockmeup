@@ -139,7 +139,8 @@ export function HoldTask({
         c.style.width = `${r * 2}px`
         c.style.height = `${r * 2}px`
         c.style.transform = `translate(${nx - r}px, ${ny - r}px)`
-        c.style.background = accentRing(prog * 360)
+        // The ring fills with progress, so it stays empty when the duration is hidden.
+        c.style.background = accentRing(hideTimer ? 0 : prog * 360)
         c.classList.toggle('held', inside)
       }
 
@@ -152,7 +153,7 @@ export function HoldTask({
     }
     rafRef.current = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(rafRef.current)
-  }, [durationMs, speed, size])
+  }, [durationMs, speed, size, hideTimer])
 
   const setPtr = (e: ReactPointerEvent) => {
     const b = arenaRef.current?.getBoundingClientRect()

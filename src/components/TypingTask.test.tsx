@@ -91,12 +91,15 @@ describe('TypingTask', () => {
     expect(event.defaultPrevented).toBe(true)
   })
 
-  it('shows a progress bar instead of the rep count when hideTimer is set', () => {
+  it('counts lines written, with no total, when hideTimer is set', () => {
     const { container } = render(
       <TypingTask line="hi" {...defaults} hideTimer onComplete={() => undefined} />,
     )
-    expect(container.querySelector('.typing-progress-track')).toBeTruthy()
-    expect(screen.queryByText(/reps remaining/)).toBeNull()
+    const reps = () => container.querySelector('.typing-reps')?.textContent ?? ''
+    expect(reps()).toBe('0 lines written')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hi' } })
+    expect(reps()).toBe('1 line written')
+    expect(screen.queryByText(/remaining/)).toBeNull()
   })
 
   it('renders pending/ok/bad character classes based on input progress', () => {

@@ -242,9 +242,12 @@ export function FocusTask({
           <div className={`focus-meter-fill${still ? ' ok' : ''}`} style={{ width: `${level * 100}%` }} />
           <div className="focus-meter-min" />
         </div>
-        <div className="progress-track">
-          <div className="progress-fill" style={{ width: `${progress * 100}%` }} />
-        </div>
+        {/* The fill would give away how much is left, so it goes with the timer. */}
+        {!hideTimer && (
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${progress * 100}%` }} />
+          </div>
+        )}
         <p className="unlock-preview">
           {status_}
           {!hideTimer && ` · ${formatRemaining(durationMs)} total`}

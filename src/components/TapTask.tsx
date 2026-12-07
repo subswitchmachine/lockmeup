@@ -21,7 +21,8 @@ interface TapTaskProps {
 /**
  * A button pops up at a random position every `intervalMs`. Tap it within
  * `windowMs` or the configured punishment is applied. Overall progress fills
- * over `durationMs` — the task completes when the bar is full.
+ * over `durationMs` — the task completes when the bar is full. With `hideTimer`
+ * the bar is not rendered, since it would give away how much is left.
  */
 export function TapTask({
   durationMs,
@@ -143,9 +144,11 @@ export function TapTask({
         {!hideDetails && <> — {punishmentNote}</>}.
         {!hideTimer && <> Hold out for {formatRemaining(durationMs)}.</>}
       </p>
-      <div className="tap-progress">
-        <div ref={progressFillRef} className="tap-progress-fill" />
-      </div>
+      {!hideTimer && (
+        <div className="tap-progress">
+          <div ref={progressFillRef} className="tap-progress-fill" />
+        </div>
+      )}
       <div ref={btnRef} className="tap-button" style={{ display: 'none' }} onPointerDown={handleTap} />
     </div>
   )

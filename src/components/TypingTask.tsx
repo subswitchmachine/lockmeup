@@ -8,7 +8,7 @@ interface TypingTaskProps {
   reps: number
   minPenaltyReps: number
   maxPenaltyReps: number
-  /** Hide the rep count (shown as progress bar instead). */
+  /** Hide how many reps are left: show only a count of lines written, with no total. */
   hideTimer: boolean
   /** Hide the penalty amount on mistake flash. */
   hideDetails: boolean
@@ -24,6 +24,7 @@ interface TypingTaskProps {
 export function TypingTask({ line, reps, minPenaltyReps, maxPenaltyReps, hideTimer, hideDetails, slideMs, nextLabel, onComplete }: TypingTaskProps) {
   const [value, setValue] = useState('')
   const [remaining, setRemaining] = useState(reps)
+  const [written, setWritten] = useState(0)
   const [done, setDone] = useState(false)
   const [mistakeKey, setMistakeKey] = useState(0)
   const [lastPenalty, setLastPenalty] = useState(0)
@@ -58,6 +59,7 @@ export function TypingTask({ line, reps, minPenaltyReps, maxPenaltyReps, hideTim
         setDone(true)
       } else {
         setRemaining(next)
+        setWritten((w) => w + 1)
         setValue('')
         inputRef.current?.focus()
       }
@@ -71,12 +73,7 @@ export function TypingTask({ line, reps, minPenaltyReps, maxPenaltyReps, hideTim
       <h2>Write the line</h2>
       <div className="typing-reps">
         {hideTimer ? (
-          <div className="typing-progress-track">
-            <div
-              className="typing-progress-fill"
-              style={{ width: `${((reps - remaining) / reps) * 100}%` }}
-            />
-          </div>
+          <>{written} {written === 1 ? 'line' : 'lines'} written</>
         ) : (
           <>{remaining} {remaining === 1 ? 'rep' : 'reps'} remaining</>
         )}
