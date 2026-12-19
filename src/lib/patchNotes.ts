@@ -16,6 +16,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-19',
+    date: '19 December 2026',
+    changes: [
+      {
+        title: 'Puzzle: more backgrounds',
+        detail:
+          'The "Grey bg" button on the jigsaw is now a Background menu with 14 colours and five optional patterns (dots, grid, stripes, checks and diamonds). The pattern moves and zooms with the board. Your choice is remembered on this device, so the next puzzle starts with the same background.',
+      },
+    ],
+  },
+  {
     id: '2026-12-07',
     date: '7 December 2026',
     changes: [

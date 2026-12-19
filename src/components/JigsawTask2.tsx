@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { imageUrl } from '../lib/puzzleImages'
 import { gridForAspect } from '../lib/tasks'
 import { buildClipPaths, hash32, recommendedMargin } from '../lib/jigsawGeometry'
@@ -11,6 +17,14 @@ import {
   type PieceState,
 } from '../lib/jigsawSolver'
 import { clearTaskProgress, loadTaskProgress, saveTaskProgress } from '../lib/taskProgressStore'
+import {
+  loadPuzzleBackground,
+  patternTilePx,
+  puzzleBackgroundVars,
+  savePuzzleBackground,
+  type PuzzleBackground,
+} from '../lib/puzzleBackground'
+import { PuzzleBackgroundPicker } from './PuzzleBackgroundPicker'
 
 interface JigsawTask2Props {
   imageId: string
@@ -95,6 +109,7 @@ export function JigsawTask2({
   persistKey,
 }: JigsawTask2Props) {
   const rootRef = useRef<HTMLDivElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
   const worldRef = useRef<HTMLDivElement>(null)
   const nodeRefs = useRef<(HTMLDivElement | null)[]>([])
 
@@ -134,7 +149,15 @@ export function JigsawTask2({
   const [layout, setLayout] = useState<Layout | null>(null)
   const [solved, setSolved] = useState(false)
   const [solvedRect, setSolvedRect] = useState<Rect | null>(null)
-  const [greyBg, setGreyBg] = useState(false)
+  // Table colour + pattern: a device preference, so it carries over between puzzles.
+  const [background, setBackground] = useState<PuzzleBackground>(loadPuzzleBackground)
+  // Read by applyPattern, which also runs from listeners bound when the layout
+  // was built — a ref so they see the current pattern, not the one from then.
+  const patternRef = useRef(background.pattern)
+  const chooseBackground = (next: PuzzleBackground) => {
+    setBackground(next)
+    savePuzzleBackground(next)
+  }
 
   // ---- Build layout (image + geometry + initial state) ---------------------
   // Done asynchronously *before* the pieces render, so they paint in their final
@@ -341,12 +364,38 @@ export function JigsawTask2({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout])
 
+  // A newly chosen pattern needs the current pan/zoom applied to it.
+  useLayoutEffect(() => {
+    patternRef.current = background.pattern
+    applyPattern()
+  }, [background.pattern])
+
   // ---- Imperative rendering helpers ----------------------------------------
   function applyView() {
     const w = worldRef.current
     if (!w) return
     const { panX, panY, zoom } = viewRef.current
     w.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`
+    applyPattern()
+  }
+
+  /**
+   * Keep the background pattern moving and scaling with the board, so it reads
+   * as the table the pieces lie on. Written straight to the element's style,
+   * like the view transform — a custom property here would restyle every piece.
+   */
+  function applyPattern() {
+    const el = surfaceRef.current
+    if (!el) return
+    if (patternRef.current === 'none') {
+      el.style.backgroundSize = ''
+      el.style.backgroundPosition = ''
+      return
+    }
+    const { panX, panY, zoom } = viewRef.current
+    const tile = patternTilePx(zoom)
+    el.style.backgroundSize = `${tile}px ${tile}px`
+    el.style.backgroundPosition = `${panX % tile}px ${panY % tile}px`
   }
 
   function applyPiece(i: number) {
@@ -642,9 +691,10 @@ export function JigsawTask2({
   }
 
   return (
-    <div className="jigsaw2" ref={rootRef}>
+    <div className="jigsaw2" ref={rootRef} style={puzzleBackgroundVars(background) as CSSProperties}>
       <div
-        className={`jigsaw2-surface${greyBg ? ' jigsaw2-surface--grey' : ''}`}
+        ref={surfaceRef}
+        className={`jigsaw2-surface pz-bg pz-bg--${background.pattern}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -702,16 +752,7 @@ export function JigsawTask2({
         </div>
       </div>
 
-      {!solved && layout && (
-        <button
-          type="button"
-          className={`jigsaw2-bg-toggle${greyBg ? ' active' : ''}`}
-          onClick={() => setGreyBg((x) => !x)}
-          title="Toggle grey background"
-        >
-          Grey bg
-        </button>
-      )}
+      {!solved && layout && <PuzzleBackgroundPicker value={background} onChange={chooseBackground} />}
       {!layout && <p className="jigsaw2-loading">Loading puzzle…</p>}
 
       {solved && solvedRect && (
