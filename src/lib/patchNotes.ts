@@ -16,6 +16,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-19-stacks',
+    date: '19 December 2026',
+    changes: [
+      {
+        title: 'Puzzle: no more testing against a stack',
+        detail:
+          'Heaping pieces into one stack and dropping a piece beside it used to test that piece against the whole stack at once. A piece with more than three others stacked on it no longer connects to anything. Spread the stack out and it connects as before.',
+      },
+    ],
+  },
+  {
     id: '2026-12-19',
     date: '19 December 2026',
     changes: [

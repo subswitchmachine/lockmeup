@@ -11,7 +11,8 @@ describe('PatchNotesModal', () => {
     render(<PatchNotesModal onClose={() => undefined} />)
     expect(screen.getByRole('dialog')).toBeTruthy()
     for (const note of PATCH_NOTES) {
-      expect(screen.getByText(note.date)).toBeTruthy()
+      // Two entries can share a date (two releases in one day).
+      expect(screen.getAllByText(note.date).length).toBeGreaterThan(0)
       for (const c of note.changes) expect(screen.getByText(c.title)).toBeTruthy()
     }
   })

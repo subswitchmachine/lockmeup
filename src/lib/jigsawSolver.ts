@@ -12,6 +12,13 @@
  * and rotation turns the whole group together.
  */
 
+/**
+ * How many other pieces may lie on top of (or under) a piece before nothing can
+ * connect to it. Without a limit, a player can heap pieces into one stack and
+ * drop a piece beside it, testing that piece against the whole stack in one move.
+ */
+export const MAX_OVERLAPS = 3
+
 export interface PieceState {
   cx: number
   cy: number
@@ -103,7 +110,33 @@ const OFFSETS: [number, number][] = [
   [0, -1],
 ]
 
-/** One snap pass: align `g` to the first correctly-placed neighbour found. */
+/**
+ * True when more than `MAX_OVERLAPS` pieces outside group `g` have their centre
+ * within `dist` of piece `j` — `j` is buried in a stack.
+ */
+function isCrowded(states: PieceState[], j: number, g: number, dist: number): boolean {
+  const { cx, cy } = states[j]
+  const dist2 = dist * dist
+  let overlaps = 0
+  for (let k = 0; k < states.length; k++) {
+    const s = states[k]
+    if (k === j || s.g === g) continue
+    const dx = s.cx - cx
+    const dy = s.cy - cy
+    if (dx * dx + dy * dy <= dist2 && ++overlaps > MAX_OVERLAPS) return true
+  }
+  return false
+}
+
+/**
+ * One snap pass: align `g` to the first correctly-placed neighbour found.
+ *
+ * A neighbour buried in a stack is skipped (see `MAX_OVERLAPS`). Every piece that
+ * could connect from the same drop lies within `tol` of the same spot, so within
+ * `2·tol` of each other; counting the pieces that close to the neighbour caps how
+ * many candidates one drop can test. The refusal is deliberately silent: any
+ * feedback would confirm that the stack holds the match.
+ */
 function snapOnce(
   states: PieceState[],
   groups: Map<number, number[]>,
@@ -129,6 +162,7 @@ function snapOnce(
       const dx = sj.cx - (s.cx + rx * cell)
       const dy = sj.cy - (s.cy + ry * cell)
       if (dx * dx + dy * dy <= tol2) {
+        if (isCrowded(states, j, g, 2 * tol)) continue
         translateGroup(states, groups, g, dx, dy) // move our group onto the neighbour
         mergeGroups(states, groups, g, sj.g)
         return true
@@ -140,7 +174,8 @@ function snapOnce(
 
 /**
  * Snap group `g` to any adjacent, correctly-oriented neighbours within `tol`,
- * cascading as merges create new adjacencies. Mutates `states`/`groups`. Returns
+ * cascading as merges create new adjacencies. Neighbours buried in a stack of
+ * more than `MAX_OVERLAPS` other pieces are left alone. Mutates `states`/`groups`. Returns
  * the surviving group id for `g`'s pieces (kept stable across merges).
  */
 export function snapGroup(

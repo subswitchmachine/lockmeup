@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   groupsOf,
   isSolvedUpright,
+  MAX_OVERLAPS,
   rotateGroup,
   rotCW,
   snapGroup,
@@ -120,6 +121,70 @@ describe('snapGroup', () => {
     expect(st[1].g).toBe(st[2].g)
     expect(st[1].cx - st[0].cx).toBeCloseTo(CELL, 6)
     expect(st[2].cx - st[1].cx).toBeCloseTo(CELL, 6)
+  })
+
+  describe('stacked pieces', () => {
+    // A 10×1 board. Piece 0 is dropped just left of piece 1's spot; `extra` other
+    // pieces (none of them a neighbour of 0) are heaped at `at(k)` around piece 1.
+    function dropBesideStack(extra: number, at: (k: number) => { cx: number; cy: number }) {
+      const st = pieces(10, (i) => {
+        if (i === 0) return { cx: 48, cy: 52 }
+        if (i === 1) return { cx: 150, cy: 50 }
+        if (i - 2 < extra) return at(i - 2)
+        return { cx: 5000 + i * 1000, cy: 5000 }
+      })
+      const g = groupsOf(st)
+      snapGroup(st, g, 10, 1, CELL, TOL, 0)
+      return st
+    }
+
+    it('connects to a piece with up to MAX_OVERLAPS others on it', () => {
+      const st = dropBesideStack(MAX_OVERLAPS, (k) => ({ cx: 150 + k * 4, cy: 50 - k * 3 }))
+      expect(st[0].g).toBe(st[1].g)
+    })
+
+    it('does not connect to a piece buried under more than MAX_OVERLAPS others', () => {
+      const st = dropBesideStack(MAX_OVERLAPS + 1, (k) => ({ cx: 150 + k * 4, cy: 50 - k * 3 }))
+      expect(st[0].g).not.toBe(st[1].g)
+      expect([st[0].cx, st[0].cy]).toEqual([48, 52]) // left where it was dropped
+    })
+
+    it('ignores pieces that only overlap the edges of the neighbour', () => {
+      // Six pieces a full cell above and below piece 1: they overlap it, but
+      // none is close enough to be tested by this drop.
+      const st = dropBesideStack(6, (k) => ({ cx: 150 + k * 2, cy: k % 2 ? 150 : -50 }))
+      expect(st[0].g).toBe(st[1].g)
+    })
+
+    it('does not count the dragged piece against the neighbour', () => {
+      // Piece 0 lands 67 from piece 1 — inside the overlap radius (2·TOL = 68),
+      // with piece 1 already at the limit. It must still connect.
+      const st = pieces(10, (i) => {
+        if (i === 0) return { cx: 83, cy: 50 }
+        if (i === 1) return { cx: 150, cy: 50 }
+        if (i - 2 < MAX_OVERLAPS) return { cx: 150, cy: 50 }
+        return { cx: 5000 + i * 1000, cy: 5000 }
+      })
+      const g = groupsOf(st)
+      snapGroup(st, g, 10, 1, CELL, TOL, 0)
+      expect(st[0].g).toBe(st[1].g)
+    })
+
+    it('stops a cascade from pulling a piece out of a stack', () => {
+      // 3×1 board plus spares. Piece 1 joins piece 0; piece 2 waits in a stack at
+      // the next slot and must stay there.
+      const st = pieces(8, (i) => {
+        if (i === 0) return { cx: 50, cy: 50 }
+        if (i === 1) return { cx: 153, cy: 47 }
+        if (i === 2) return { cx: 250, cy: 50 }
+        if (i < 7) return { cx: 250 + (i - 4) * 5, cy: 50 + (i - 4) * 5 }
+        return { cx: 9000, cy: 9000 }
+      })
+      const g = groupsOf(st)
+      snapGroup(st, g, 8, 1, CELL, TOL, 1)
+      expect(st[0].g).toBe(st[1].g)
+      expect(st[2].g).not.toBe(st[1].g)
+    })
   })
 })
 
