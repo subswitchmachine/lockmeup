@@ -16,6 +16,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-26-images',
+    date: '26 December 2026',
+    changes: [
+      {
+        title: 'More images',
+        detail:
+          '13 new images have been added to the bundled set used by the jigsaw, sliding, memory, sequence and slideshow tasks.',
+      },
+    ],
+  },
+  {
     id: '2026-12-19-stacks',
     date: '19 December 2026',
     changes: [
