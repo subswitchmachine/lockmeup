@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskSpec } from '../lib/tasks'
-import { specSummary } from './sessionLogModel'
+import { resultTally, specSummary } from './sessionLogModel'
 
 describe('specSummary', () => {
   it('renders jigsaw piece count', () => {
@@ -134,5 +134,24 @@ describe('specSummary', () => {
         slideMs: null,
       }),
     ).toBe('hard')
+  })
+
+  it('renders slots as jackpots and faces', () => {
+    const spec: TaskSpec = { kind: 'slots', imageIds: ['a', 'b'], faces: 8, jackpots: 3, random: false }
+    expect(specSummary(spec)).toBe('3 jackpots · 8 faces')
+    expect(specSummary({ ...spec, jackpots: 1 })).toBe('1 jackpot · 8 faces')
+  })
+})
+
+describe('resultTally', () => {
+  it('is the error count for an ordinary task', () => {
+    expect(resultTally({ kind: 'memory', durationMs: 1000, errors: 4 })).toBe('4')
+  })
+
+  it('is the spin count for a slot machine', () => {
+    expect(resultTally({ kind: 'slots', durationMs: 1000, errors: 0, spins: 1243 })).toBe(
+      '1,243 spins',
+    )
+    expect(resultTally({ kind: 'slots', durationMs: 1000, errors: 0, spins: 1 })).toBe('1 spin')
   })
 })

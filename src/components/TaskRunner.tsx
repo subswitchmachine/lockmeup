@@ -10,6 +10,7 @@ import { FocusTask } from './FocusTask'
 import { TapTask } from './TapTask'
 import { SequenceTask } from './SequenceTask'
 import { SteadyTask } from './SteadyTask'
+import { SlotsTask } from './SlotsTask'
 import { LockedPanel } from './LockedPanel'
 import { ProceedPanel } from './ProceedPanel'
 import { Slideshow } from './Slideshow'
@@ -44,13 +45,15 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
     taskStartRef.current = Date.now()
   }, [completedCount])
 
-  const handleComplete = (errors: number) => {
+  const finish = (errors: number, spins?: number) => {
     onTaskComplete({
       kind: current.kind,
       durationMs: Date.now() - taskStartRef.current,
       errors,
+      ...(spins !== undefined && { spins }),
     })
   }
+  const handleComplete = (errors: number) => finish(errors)
 
   if (!current) {
     return (
@@ -215,6 +218,22 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             slideMs={current.slideMs}
             nextLabel={nextLabel}
             onComplete={handleComplete}
+          />
+        </div>
+      )
+    case 'slots':
+      return (
+        <div className="task-runner">
+          <SlotsTask
+            key={key}
+            imageIds={current.imageIds}
+            faces={current.faces}
+            jackpots={current.jackpots}
+            hideTarget={shouldHideTimer(current.random)}
+            persistKey={`${meta.lockedAt}:${completedCount}`}
+            nextLabel={nextLabel}
+            // A slot machine has no mistakes to count; its log entry is the spins.
+            onComplete={(spins) => finish(0, spins)}
           />
         </div>
       )

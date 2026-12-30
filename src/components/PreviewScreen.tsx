@@ -11,6 +11,7 @@ import { MemoryTask } from './MemoryTask'
 import { ProceedPanel } from './ProceedPanel'
 import { Slideshow } from './Slideshow'
 import { SlidingTask } from './SlidingTask'
+import { SlotsTask } from './SlotsTask'
 import { SteadyTask } from './SteadyTask'
 import { TypingTask } from './TypingTask'
 import { useState } from 'react'
@@ -178,6 +179,19 @@ function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
             punishment={spec.punishment}
             hideDetails={false}
             slideMs={spec.slideMs}
+            nextLabel={nextLabel}
+            onComplete={onExit}
+          />
+        </div>
+      )
+    case 'slots':
+      return (
+        <div className="task-runner">
+          <SlotsTask
+            imageIds={spec.imageIds}
+            faces={spec.faces}
+            jackpots={spec.jackpots}
+            hideTarget={false}
             nextLabel={nextLabel}
             onComplete={onExit}
           />

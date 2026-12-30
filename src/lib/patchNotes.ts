@@ -16,6 +16,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-30-slots',
+    date: '30 December 2026',
+    changes: [
+      {
+        title: 'New task: Slot machine',
+        detail:
+          'Spin three wheels of images until three keys line up on the middle row. You choose how many jackpots are needed and how many faces each wheel has, and either can be a random range. It is pure luck: every spin has the same odds, and the task editor shows them along with the number of spins to expect. Three matching images show that image large for a few seconds before you can spin again, and do not count. Jackpots already won are kept if the page reloads.',
+      },
+    ],
+  },
+  {
     id: '2026-12-26-images',
     date: '26 December 2026',
     changes: [

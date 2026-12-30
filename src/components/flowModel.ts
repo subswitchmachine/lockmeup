@@ -27,6 +27,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   tap: '👆 Tap',
   sequence: '🧠 Sequence',
   steady: '✋ Steady hand',
+  slots: '🎰 Slot machine',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -87,6 +88,12 @@ export function summarize(d: TaskDraft): string {
     }
     case 'steady':
       return d.random ? 'random difficulty' : d.difficulty
+    case 'slots':
+      return (
+        rng(d.minJackpots, d.maxJackpots, d.maxJackpots === 1 ? 'jackpot' : 'jackpots') +
+        ' · ' +
+        rng(d.minFaces, d.maxFaces, 'faces')
+      )
   }
 }
 

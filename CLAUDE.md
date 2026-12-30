@@ -41,6 +41,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/trustedTime.ts` | External time fetch to resist clock manipulation |
 | `src/lib/patchNotes.ts` | Patch notes entries and the seen flag (localStorage) |
 | `src/lib/puzzleImages.ts` | Registry of bundled images used by puzzle tasks |
+| `src/lib/slots.ts` | Slot machine odds, spin results and wheel geometry |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
 | `src/components/TaskRunner.tsx` | Renders the current live task from a `TaskSpec` |
@@ -106,6 +107,14 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - Corridor width scales with the canvas (`corridorHalfWidth()`), so zooming or shrinking the window can't widen it relative to the path
 - `outRef` punishes a wall touch once per excursion: it re-arms only when the pointer is back inside the corridor
 
+### Slot machine
+
+`SlotsTask` is pure luck, and the maths lives in `src/lib/slots.ts`:
+- Face 0 on every wheel is the jackpot (a drawn key); the other faces are pool images. A jackpot is 1 in faces³, so `draftToSpec` clamps the face count (2–20) because drafts can arrive through share codes
+- A spin's result is drawn when the spin starts; the animation only shows it. Timers bank the result, so a hidden tab (where `requestAnimationFrame` stops) still settles
+- The wheels follow the canvas-task pattern: animation state in refs, strip transforms written straight to the DOM each frame
+- Jackpots won and spins taken are saved through `taskProgressStore` after every spin, so a reload keeps them. Spins go in the session log through the optional `TaskResult.spins`
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -120,7 +129,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 

@@ -30,6 +30,7 @@ describe('AddMenu', () => {
       '👆 Tap',
       '🧠 Sequence',
       '✋ Steady hand',
+      '🎰 Slot machine',
     ]
     for (const label of labels) {
       expect(screen.getByText(label)).toBeTruthy()

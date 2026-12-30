@@ -111,4 +111,34 @@ describe('TaskRunner', () => {
     rerender(<TaskRunner meta={meta} now={5000} timeVerified onTaskComplete={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Next task' })).toBeTruthy()
   })
+
+  const slots: TaskSpec = { kind: 'slots', imageIds: ['a', 'b'], faces: 3, jackpots: 4, random: true }
+
+  it('renders the slot machine with its jackpot target', () => {
+    render(<TaskRunner meta={lock([slots])} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeTruthy()
+    expect(screen.getByText('Jackpots 0 / 4')).toBeTruthy()
+  })
+
+  it('hides a random jackpot target when hideMode is hide-random', () => {
+    const meta: LockMeta = {
+      ...lock([slots]),
+      options: { ...baseOptions, hideMode: 'hide-random' },
+    }
+    render(<TaskRunner meta={meta} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Jackpots 0')).toBeTruthy()
+  })
+
+  it('shows a fixed jackpot target under hide-random, and hides it under hide-all', () => {
+    const fixed: TaskSpec = { ...slots, random: false }
+    const meta = (hideMode: LockMeta['options']['hideMode']): LockMeta => ({
+      ...lock([fixed]),
+      options: { ...baseOptions, hideMode },
+    })
+    render(<TaskRunner meta={meta('hide-random')} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Jackpots 0 / 4')).toBeTruthy()
+    cleanup()
+    render(<TaskRunner meta={meta('hide-all')} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Jackpots 0')).toBeTruthy()
+  })
 })

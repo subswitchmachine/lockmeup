@@ -24,6 +24,7 @@ import {
   UnitSelect,
 } from './flowControls'
 import { flushPendingEdits } from '../lib/flowUtils'
+import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
 
 const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   jigsaw: 'Puzzle',
@@ -36,6 +37,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   tap: 'Tap',
   sequence: 'Sequence',
   steady: 'Steady hand',
+  slots: 'Slot machine',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -49,6 +51,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   tap: 'Tap a button on cue; miss the window and progress resets.',
   sequence: 'Watch tiles light up in a sequence, then reproduce it.',
   steady: 'Trace a path from start to end without touching the walls.',
+  slots: 'Spin three wheels of images until three keys line up. Pure luck.',
 }
 
 interface TaskEditorProps {
@@ -620,6 +623,52 @@ function Fields({
           />
         </>
       )
+    case 'slots': {
+      // A draft from a share code may carry a face count the dropdown lacks.
+      const minFaces = clampFaces(draft.minFaces)
+      const maxFaces = clampFaces(draft.maxFaces)
+      return (
+        <>
+          <CountField
+            label="Jackpots to win"
+            random={draft.jackpotsRandom}
+            min={draft.minJackpots}
+            max={draft.maxJackpots}
+            setRandom={(r) =>
+              onChange({
+                ...draft,
+                jackpotsRandom: r,
+                maxJackpots: r ? draft.maxJackpots : draft.minJackpots,
+              })
+            }
+            setSingle={(v) => onChange({ ...draft, minJackpots: v, maxJackpots: v })}
+            setMin={(v) =>
+              onChange({ ...draft, minJackpots: v, maxJackpots: Math.max(v, draft.maxJackpots) })
+            }
+            setMax={(v) =>
+              onChange({ ...draft, minJackpots: Math.min(v, draft.minJackpots), maxJackpots: v })
+            }
+          />
+          <CountField
+            label="Faces per wheel"
+            options={SLOT_FACE_OPTIONS}
+            random={draft.facesRandom}
+            min={minFaces}
+            max={maxFaces}
+            setRandom={(r) =>
+              onChange({ ...draft, facesRandom: r, minFaces, maxFaces: r ? maxFaces : minFaces })
+            }
+            setSingle={(v) => onChange({ ...draft, minFaces: v, maxFaces: v })}
+            setMin={(v) => onChange({ ...draft, minFaces: v, maxFaces: Math.max(v, maxFaces) })}
+            setMax={(v) => onChange({ ...draft, minFaces: Math.min(v, minFaces), maxFaces: v })}
+          />
+          <p className="modal-note">
+            {describeSlotsOdds(draft)} One face on each wheel is the key, and the rest are images.
+            These are averages: it is pure luck, so an unlucky run can take several times longer.
+          </p>
+        </>
+      )
+    }
   }
 }
 

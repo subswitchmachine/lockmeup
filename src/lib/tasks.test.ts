@@ -330,6 +330,63 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a slots draft to fixed faces and jackpots, with one image per image face', () => {
+    const spec = draftToSpec(newDraft('slots'))
+    expect(spec.kind).toBe('slots')
+    if (spec.kind === 'slots') {
+      expect(spec.faces).toBe(5)
+      expect(spec.jackpots).toBe(1)
+      expect(spec.random).toBe(false)
+      // One face is the key; the rest are images, as far as the pool stretches.
+      expect(spec.imageIds.length).toBeGreaterThanOrEqual(1)
+      expect(spec.imageIds.length).toBeLessThanOrEqual(4)
+      expect(new Set(spec.imageIds).size).toBe(spec.imageIds.length)
+    }
+  })
+
+  it('draws slots faces and jackpots from their ranges', () => {
+    const draft: TaskDraft = {
+      ...newDraft('slots'),
+      jackpotsRandom: true,
+      minJackpots: 2,
+      maxJackpots: 4,
+      facesRandom: true,
+      minFaces: 3,
+      maxFaces: 6,
+    }
+    for (let i = 0; i < 50; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'slots') {
+        expect(spec.faces).toBeGreaterThanOrEqual(3)
+        expect(spec.faces).toBeLessThanOrEqual(6)
+        expect(spec.jackpots).toBeGreaterThanOrEqual(2)
+        expect(spec.jackpots).toBeLessThanOrEqual(4)
+        expect(spec.random).toBe(true)
+      }
+    }
+  })
+
+  it('marks slots as random only when the jackpot count is a range', () => {
+    const draft: TaskDraft = { ...newDraft('slots'), facesRandom: true, minFaces: 3, maxFaces: 6 }
+    const spec = draftToSpec(draft)
+    if (spec.kind === 'slots') expect(spec.random).toBe(false)
+  })
+
+  it('clamps slots values a share code could carry', () => {
+    const draft: TaskDraft = {
+      ...newDraft('slots'),
+      minFaces: 500,
+      maxFaces: 500,
+      minJackpots: 0,
+      maxJackpots: 0,
+    }
+    const spec = draftToSpec(draft)
+    if (spec.kind === 'slots') {
+      expect(spec.faces).toBe(20)
+      expect(spec.jackpots).toBe(1)
+    }
+  })
+
   it('enables slideshow timing when the slideshow draft is on', () => {
     const draft: TaskDraft = {
       ...newDraft('wait'),

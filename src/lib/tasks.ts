@@ -1,5 +1,6 @@
 import { pickDistinctImages, pickRandomImage } from './puzzleImages'
 import { pick, randInt, shuffle } from './random'
+import { clampFaces } from './slots'
 import { UNIT_MS, UNIT_SHORT, type DurationUnit } from './time'
 
 /**
@@ -17,6 +18,8 @@ export interface TaskResult {
   kind: TaskSpec['kind']
   durationMs: number
   errors: number
+  /** Slot machine only: spins taken. Absent for every other task. */
+  spins?: number
 }
 
 /** What happens on the failure event of an attention-based task. */
@@ -141,6 +144,17 @@ export type TaskSpec =
       punishment: SteadyPunishment
       slideMs: number | null
     }
+  | {
+      kind: 'slots'
+      /** Pool images on the wheels. The jackpot face is drawn, not an image. */
+      imageIds: string[]
+      /** Faces per wheel, jackpot included: a jackpot is 1 in faces³ per spin. */
+      faces: number
+      /** Jackpots needed to finish. */
+      jackpots: number
+      /** Whether `jackpots` was drawn from a range (drives hide-random). */
+      random: boolean
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -262,6 +276,15 @@ export type TaskDraft =
       punishment: SteadyPunishment
       slideshow: SlideshowDraft
     }
+  | {
+      kind: 'slots'
+      jackpotsRandom: boolean
+      minJackpots: number
+      maxJackpots: number
+      facesRandom: boolean
+      minFaces: number
+      maxFaces: number
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -363,6 +386,16 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         difficulty: 'normal',
         punishment: { mode: 'reset' },
         slideshow: { enabled: false, interval: 'medium' },
+      }
+    case 'slots':
+      return {
+        kind,
+        jackpotsRandom: false,
+        minJackpots: 1,
+        maxJackpots: 1,
+        facesRandom: false,
+        minFaces: 5,
+        maxFaces: 5,
       }
   }
 }
@@ -574,6 +607,18 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         random: draft.random,
         punishment: draft.punishment,
         slideMs: draft.slideshow.enabled ? SLIDE_INTERVAL_MS[draft.slideshow.interval] : null,
+      }
+    }
+    case 'slots': {
+      // Clamped here because a draft can arrive through a share code, and the
+      // odds are cubic in the face count.
+      const faces = clampFaces(randInt(draft.minFaces, draft.maxFaces))
+      return {
+        kind: 'slots',
+        imageIds: pickDistinctImages(faces - 1, pools),
+        faces,
+        jackpots: Math.max(1, randInt(draft.minJackpots, draft.maxJackpots)),
+        random: draft.minJackpots !== draft.maxJackpots,
       }
     }
   }

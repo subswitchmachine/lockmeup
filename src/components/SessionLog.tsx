@@ -1,7 +1,7 @@
 import type { TaskLog } from '../lib/shareConfig'
 import type { TaskSpec } from '../lib/tasks'
 import { formatRemaining } from '../lib/time'
-import { KIND_LABEL, specSummary } from './sessionLogModel'
+import { KIND_LABEL, resultTally, specSummary } from './sessionLogModel'
 
 interface SessionLogProps {
   log: TaskLog
@@ -54,7 +54,7 @@ export function SessionLog({ log }: SessionLogProps) {
                   <td>{KIND_LABEL[result.kind]}</td>
                   <td className="session-log-config">{spec ? specSummary(spec) : '—'}</td>
                   <td>{formatRemaining(result.durationMs)}</td>
-                  <td>{result.errors}</td>
+                  <td>{resultTally(result)}</td>
                 </tr>
               ))}
             </tbody>

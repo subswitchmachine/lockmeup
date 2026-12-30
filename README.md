@@ -37,6 +37,7 @@ You use lockmeup at your own risk.
 | 👆 Tap | Tap a button on cue within a time window |
 | 🧠 Sequence | Watch tiles light up in a sequence, then reproduce it |
 | ✋ Steady hand | Trace a path without touching the walls |
+| 🎰 Slot machine | Spin three wheels of images until three keys line up |
 
 Most tasks support randomised durations/counts, difficulty settings, failure penalties, and an optional slideshow background.
 

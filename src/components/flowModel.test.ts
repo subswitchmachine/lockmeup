@@ -22,6 +22,7 @@ describe('KIND_LABEL', () => {
       'tap',
       'sequence',
       'steady',
+      'slots',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -146,5 +147,19 @@ describe('summarize', () => {
     expect(summarize(newDraft('steady'))).toBe('normal')
     const draft: TaskDraft = { ...newDraft('steady'), random: true }
     expect(summarize(draft)).toBe('random difficulty')
+  })
+
+  it('summarises a slots draft by jackpots and faces', () => {
+    expect(summarize(newDraft('slots'))).toBe('1 jackpot · 5 faces')
+    const draft: TaskDraft = {
+      ...newDraft('slots'),
+      jackpotsRandom: true,
+      minJackpots: 1,
+      maxJackpots: 3,
+      facesRandom: true,
+      minFaces: 5,
+      maxFaces: 8,
+    }
+    expect(summarize(draft)).toBe('1–3 jackpots · 5–8 faces')
   })
 })

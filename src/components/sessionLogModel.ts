@@ -17,6 +17,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   sequence: 'Sequence',
   tap: 'Tap',
   steady: 'Steady hand',
+  slots: 'Slot machine',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -51,5 +52,16 @@ export function specSummary(spec: TaskSpec): string {
       return `${formatRemaining(spec.durationMs)} · every ${formatRemaining(spec.intervalMs)}`
     case 'steady':
       return spec.difficulty
+    case 'slots':
+      return `${spec.jackpots} ${spec.jackpots === 1 ? 'jackpot' : 'jackpots'} · ${spec.faces} faces`
   }
+}
+
+/**
+ * The log's last column for a result: its error count, or for a slot machine
+ * (which has no mistakes to make) the number of spins it took.
+ */
+export function resultTally(result: TaskResult): string {
+  if (result.spins === undefined) return String(result.errors)
+  return `${result.spins.toLocaleString('en-US')} ${result.spins === 1 ? 'spin' : 'spins'}`
 }
