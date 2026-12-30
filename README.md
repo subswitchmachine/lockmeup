@@ -38,6 +38,7 @@ You use lockmeup at your own risk.
 | 🧠 Sequence | Watch tiles light up in a sequence, then reproduce it |
 | ✋ Steady hand | Trace a path without touching the walls |
 | 🎰 Slot machine | Spin three wheels of images until three keys line up |
+| 🎡 Wheel of fortune | Spin a wheel that adds time, multiplies it or grants another spin, then wait out the total |
 
 Most tasks support randomised durations/counts, difficulty settings, failure penalties, and an optional slideshow background.
 

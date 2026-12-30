@@ -7,6 +7,7 @@ import {
   type HideMode,
   type TaskDraft,
 } from '../lib/tasks'
+import { wedgeCount } from '../lib/wheel'
 
 /**
  * Pure flow-design model helpers shared by the FlowBuilder UI: task-kind labels,
@@ -28,6 +29,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   sequence: '🧠 Sequence',
   steady: '✋ Steady hand',
   slots: '🎰 Slot machine',
+  wheel: '🎡 Wheel of fortune',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -94,6 +96,15 @@ export function summarize(d: TaskDraft): string {
         ' · ' +
         rng(d.minFaces, d.maxFaces, 'faces')
       )
+    case 'wheel': {
+      const parts = [
+        rng(d.minSpins, d.maxSpins, d.maxSpins === 1 ? 'spin' : 'spins'),
+        `${wedgeCount(d.segments)} wedges`,
+      ]
+      if (d.blind) parts.push('blind')
+      if (d.cap.enabled) parts.push(`max ${d.cap.amount} ${d.cap.unit}`)
+      return parts.join(' · ')
+    }
   }
 }
 

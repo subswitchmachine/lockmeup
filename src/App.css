@@ -1383,6 +1383,359 @@
   }
 }
 
+/* ---- Wheel of fortune task ---- */
+.wheel {
+  position: relative;
+  align-self: stretch;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  container-type: size;
+  /* The disc is a square box that turns, so its empty corners swing out past
+     the sides of a narrow screen. Unclipped, they make the page scroll
+     sideways for as long as the wheel is off the square. */
+  overflow-x: clip;
+}
+
+.wheel-body {
+  /* The wheel's diameter: as large as fits beside the header, the tally, the
+     Spin button and the history, whatever the shape of the stage. */
+  --side: max(200px, min(100cqw, calc(100cqh - 236px), 520px));
+  width: var(--side);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wheel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 22px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.wheel-status {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.wheel-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.wheel-stage {
+  position: relative;
+  width: var(--side);
+  height: var(--side);
+}
+
+/* Turned by WheelTask, which writes its transform every frame. */
+.wheel-disc {
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.18));
+}
+
+.wheel-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.wheel-rim {
+  fill: var(--text-h);
+}
+
+.wheel-hub {
+  fill: var(--panel);
+  stroke: var(--text-h);
+  stroke-width: 3;
+}
+
+.wheel-wedge path {
+  stroke: #fff;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+  fill: var(--wedge);
+  transition: filter 0.2s;
+}
+
+.wheel-wedge text {
+  fill: var(--wedge-ink, #fff);
+  font-family: var(--sans);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* One colour family per kind of wedge; `alt` is every other wedge, so that two
+   of a kind side by side can still be told apart (`alt2` is below). */
+.wheel-wedge.time {
+  --wedge: #c41c2a;
+}
+.wheel-wedge.time.alt {
+  --wedge: #e2525e;
+}
+.wheel-wedge.harsh {
+  --wedge: #2a1215;
+  --wedge-ink: #ffd166;
+}
+.wheel-wedge.harsh.alt {
+  --wedge: #43202a;
+}
+.wheel-wedge.kind {
+  --wedge: #15803d;
+}
+.wheel-wedge.kind.alt {
+  --wedge: #22a352;
+}
+.wheel-wedge.again {
+  --wedge: #1d4ed8;
+}
+.wheel-wedge.again.alt {
+  --wedge: #3b6fe8;
+}
+.wheel-wedge.safe {
+  --wedge: #f1eaea;
+  --wedge-ink: #4a3335;
+}
+.wheel-wedge.safe.alt {
+  --wedge: #e2d6d6;
+}
+.wheel-wedge.mystery {
+  --wedge: #4b5563;
+}
+.wheel-wedge.mystery.alt {
+  --wedge: #6b7280;
+}
+
+/* The last wedge of an odd wheel, which sits beside the first. */
+.wheel-wedge.time.alt2 {
+  --wedge: #9c1420;
+}
+.wheel-wedge.harsh.alt2 {
+  --wedge: #5a2f3a;
+}
+.wheel-wedge.kind.alt2 {
+  --wedge: #0f6030;
+}
+.wheel-wedge.again.alt2 {
+  --wedge: #1740b0;
+}
+.wheel-wedge.safe.alt2 {
+  --wedge: #d3c4c4;
+}
+.wheel-wedge.mystery.alt2 {
+  --wedge: #374151;
+}
+
+/* The wedge the last spin landed on. */
+.wheel-wedge.lit path {
+  filter: brightness(1.18) saturate(1.15);
+  stroke: #ffd166;
+  stroke-width: 2;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: calc(var(--side) * 0.035) solid transparent;
+  border-right: calc(var(--side) * 0.035) solid transparent;
+  border-top: calc(var(--side) * 0.075) solid #ffd166;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+
+.wheel-tally {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.wheel-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  min-width: 0;
+}
+
+.wheel-stat span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.wheel-stat strong {
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--text-h);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.wheel-stat-wait {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+/* Every spin is in: the wait is settled. */
+.wheel-tally.final .wheel-stat-wait {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.wheel-controls {
+  display: flex;
+  justify-content: center;
+}
+
+.wheel-spin {
+  min-width: 140px;
+  padding: 12px 28px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.wheel-spin[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Past landings, newest first, on one line: older ones run off the end. */
+.wheel-history {
+  display: flex;
+  gap: 6px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, #000 80%, transparent);
+}
+
+.wheel-chip {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--chip);
+}
+
+.wheel-chip.time {
+  --chip: #c41c2a;
+}
+.wheel-chip.harsh {
+  --chip: #2a1215;
+  color: #ffd166;
+}
+.wheel-chip.kind {
+  --chip: #15803d;
+}
+.wheel-chip.again {
+  --chip: #1d4ed8;
+}
+.wheel-chip.safe {
+  --chip: #e2d6d6;
+  color: #4a3335;
+}
+
+/* The wheel's editor: a still preview, then one row per kind of wedge. */
+.wheel-editor-preview {
+  align-self: center;
+  flex: none;
+  width: 200px;
+  height: 200px;
+}
+
+.wheel-preset {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+.wheel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wheel-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.wheel-row input[type='number'],
+.wheel-row select {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.wheel-row input[type='number'] {
+  width: 52px;
+}
+
+.wheel-row-copies {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.wheel-row-remove {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.wheel-rows-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wheel-rows-foot button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
 /* ---- Flow builder ---- */
 .flow-add-menu {
   position: relative;
@@ -2647,6 +3000,14 @@
     /* 16px prevents iOS Safari from zooming on focus. */
     font-size: 16px;
     padding: 8px 10px;
+  }
+  .wheel-row input[type='number'],
+  .wheel-row select {
+    font-size: 16px;
+  }
+  .wheel-editor-preview {
+    width: 170px;
+    height: 170px;
   }
   .modal-row-controls select {
     max-width: 100%;

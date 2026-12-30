@@ -16,6 +16,32 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-30-wheel',
+    date: '30 December 2026',
+    changes: [
+      {
+        title: 'New task: Wheel of fortune',
+        detail:
+          'Spin a wheel a set number of times, then wait out the time it gives you. Each wedge can add time, take time off, multiply the total, grant another spin, or a mix of these. Multipliers apply once, to the final total, so it makes no difference when in the run one lands. You build the wheel in the task editor, or start from the Gentle, Standard or Cruel preset; the editor draws the wheel and shows the wait to expect. A mystery wedge shows "?" until you land on it, and a blind wheel hides every wedge. An optional cap sets the longest wait the wheel can give. Every spin is decided when you lock, so reloading during a spin gives the same result.',
+      },
+      {
+        title: 'Wait: reloading no longer restarts the timer',
+        detail:
+          'A wait used to start again from the top whenever the page reloaded. It now remembers when it began and carries on from there, so the time also keeps running while the page is closed.',
+      },
+      {
+        title: 'Wait: needs a time checked online',
+        detail:
+          'A wait now starts and ends only on a time that has been checked online, as its warning has always said. Before, a wait begun while the check was failing ran on the clock of your device. If the check fails, the app now tries again every 30 seconds, and as soon as your connection is back, with no reload needed.',
+      },
+      {
+        title: 'Session log survives a reload',
+        detail:
+          'Reloading the page during a session used to drop the tasks already finished from the log, and could list the remaining ones against the wrong settings. Finished tasks are now kept, and a wait or wheel that ran across a reload is logged with its full time.',
+      },
+    ],
+  },
+  {
     id: '2026-12-30-slots',
     date: '30 December 2026',
     changes: [

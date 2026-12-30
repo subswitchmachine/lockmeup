@@ -141,6 +141,26 @@ describe('specSummary', () => {
     expect(specSummary(spec)).toBe('3 jackpots · 8 faces')
     expect(specSummary({ ...spec, jackpots: 1 })).toBe('1 jackpot · 8 faces')
   })
+
+  it('renders a wheel as its landings and the wait they came to', () => {
+    const spec: TaskSpec = {
+      kind: 'wheel',
+      segments: [
+        { addMs: 600_000, multiplier: 1, spinAgain: false, mystery: false },
+        { addMs: 0, multiplier: 2, spinAgain: true, mystery: true },
+        { addMs: -300_000, multiplier: 1, spinAgain: false, mystery: false },
+      ],
+      landed: [1, 0, 0, 2],
+      spins: 3,
+      random: false,
+      capMs: null,
+      slideMs: null,
+    }
+    expect(specSummary(spec)).toBe('×2 ↻, +10m, +10m, −5m · 30m wait')
+    expect(specSummary({ ...spec, capMs: 1_200_000 })).toBe(
+      '×2 ↻, +10m, +10m, −5m · 20m wait (capped)',
+    )
+  })
 })
 
 describe('resultTally', () => {
@@ -153,5 +173,9 @@ describe('resultTally', () => {
       '1,243 spins',
     )
     expect(resultTally({ kind: 'slots', durationMs: 1000, errors: 0, spins: 1 })).toBe('1 spin')
+  })
+
+  it('is the spin count for a wheel of fortune', () => {
+    expect(resultTally({ kind: 'wheel', durationMs: 1000, errors: 0, spins: 4 })).toBe('4 spins')
   })
 })

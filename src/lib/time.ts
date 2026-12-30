@@ -29,3 +29,31 @@ export function formatRemaining(ms: number): string {
   parts.push(`${secs}s`)
   return parts.join(' ')
 }
+
+/** A duration with its zero parts dropped: "45m", "1h 30m", "2d", "0s". */
+export function formatShort(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000))
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  const parts: string[] = []
+  if (days) parts.push(`${days}d`)
+  if (hours) parts.push(`${hours}h`)
+  if (mins) parts.push(`${mins}m`)
+  if (secs) parts.push(`${secs}s`)
+  return parts.length ? parts.join(' ') : '0s'
+}
+
+/** A duration to one rough figure: "24 sec", "50 min", "2.8 h", "3.5 days". */
+export function roughDuration(ms: number): string {
+  const sec = ms / 1000
+  if (sec < 90) return `${Math.max(1, Math.round(sec))} sec`
+  const min = sec / 60
+  if (min < 90) return `${Math.round(min)} min`
+  const hours = min / 60
+  const one = (x: number) => String(Math.round(x * 10) / 10)
+  if (hours < 48) return `${hours < 10 ? one(hours) : Math.round(hours)} h`
+  const days = hours / 24
+  return `${days < 10 ? one(days) : Math.round(days)} days`
+}

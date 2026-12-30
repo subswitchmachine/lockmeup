@@ -2,6 +2,16 @@ import { pickDistinctImages, pickRandomImage } from './puzzleImages'
 import { pick, randInt, shuffle } from './random'
 import { clampFaces } from './slots'
 import { UNIT_MS, UNIT_SHORT, type DurationUnit } from './time'
+import {
+  WHEEL_PRESETS,
+  buildWheel,
+  capToMs,
+  clampSpins,
+  drawSpins,
+  type WheelCapDraft,
+  type WheelSegment,
+  type WheelSegmentDraft,
+} from './wheel'
 
 /**
  * The unlock condition for a lockbox is an ordered series of tasks. The clear
@@ -18,8 +28,13 @@ export interface TaskResult {
   kind: TaskSpec['kind']
   durationMs: number
   errors: number
-  /** Slot machine only: spins taken. Absent for every other task. */
+  /** Slot machine and wheel of fortune: spins taken. Absent for other tasks. */
   spins?: number
+  /**
+   * Position of the task in the series. Absent on results recorded by older
+   * versions, which are taken to be in order from the first task.
+   */
+  index?: number
 }
 
 /** What happens on the failure event of an attention-based task. */
@@ -155,6 +170,24 @@ export type TaskSpec =
       /** Whether `jackpots` was drawn from a range (drives hide-random). */
       random: boolean
     }
+  | {
+      kind: 'wheel'
+      /** The wedges, in order round the wheel (clockwise from the top). */
+      segments: WheelSegment[]
+      /**
+       * The wedge each spin lands on, extra spins included. Drawn at lock time,
+       * so that reloading mid-spin can't draw a result again.
+       */
+      landed: number[]
+      /** Spins configured, before any "spin again". */
+      spins: number
+      /** Whether `spins` was drawn from a range (drives hide-random). */
+      random: boolean
+      /** The longest wait the wheel can give, or null for no cap. */
+      capMs: number | null
+      /** Slideshow behind the wait that follows the spins; null = none. */
+      slideMs: number | null
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -285,6 +318,18 @@ export type TaskDraft =
       minFaces: number
       maxFaces: number
     }
+  | {
+      kind: 'wheel'
+      spinsRandom: boolean
+      minSpins: number
+      maxSpins: number
+      /** The kinds of wedge on the wheel, and how many of each. */
+      segments: WheelSegmentDraft[]
+      /** Hide every wedge until it has been landed on. */
+      blind: boolean
+      cap: WheelCapDraft
+      slideshow: SlideshowDraft
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -396,6 +441,17 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         facesRandom: false,
         minFaces: 5,
         maxFaces: 5,
+      }
+    case 'wheel':
+      return {
+        kind,
+        spinsRandom: false,
+        minSpins: 3,
+        maxSpins: 3,
+        segments: WHEEL_PRESETS.standard.rows(),
+        blind: false,
+        cap: { enabled: false, amount: 2, unit: 'hours' },
+        slideshow: { enabled: false, interval: 'medium' },
       }
   }
 }
@@ -619,6 +675,21 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         faces,
         jackpots: Math.max(1, randInt(draft.minJackpots, draft.maxJackpots)),
         random: draft.minJackpots !== draft.maxJackpots,
+      }
+    }
+    case 'wheel': {
+      // `buildWheel`, `clampSpins` and `capToMs` hold everything to the
+      // supported ranges, because a draft can arrive through a share code.
+      const segments = buildWheel(draft.segments, draft.blind)
+      const spins = clampSpins(randInt(draft.minSpins, draft.maxSpins))
+      return {
+        kind: 'wheel',
+        segments,
+        landed: drawSpins(segments, spins),
+        spins,
+        random: draft.minSpins !== draft.maxSpins,
+        capMs: capToMs(draft.cap),
+        slideMs: draft.slideshow.enabled ? SLIDE_INTERVAL_MS[draft.slideshow.interval] : null,
       }
     }
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRemaining, UNIT_MS, UNIT_SHORT } from './time'
+import { formatRemaining, formatShort, roughDuration, UNIT_MS, UNIT_SHORT } from './time'
 
 describe('formatRemaining', () => {
   it('shows minutes and seconds for sub-hour durations', () => {
@@ -55,5 +55,35 @@ describe('UNIT_SHORT', () => {
     expect(UNIT_SHORT.minutes).toBe('min')
     expect(UNIT_SHORT.hours).toBe('h')
     expect(UNIT_SHORT.days).toBe('d')
+  })
+})
+
+describe('formatShort', () => {
+  it('drops the parts that are zero', () => {
+    expect(formatShort(45 * 60_000)).toBe('45m')
+    expect(formatShort(90 * 60_000)).toBe('1h 30m')
+    expect(formatShort(2 * 86_400_000)).toBe('2d')
+    expect(formatShort(90_000)).toBe('1m 30s')
+  })
+
+  it('is "0s" for nothing, and for anything negative', () => {
+    expect(formatShort(0)).toBe('0s')
+    expect(formatShort(-5_000)).toBe('0s')
+  })
+
+  it('rounds to the nearest second', () => {
+    expect(formatShort(1_600)).toBe('2s')
+  })
+})
+
+describe('roughDuration', () => {
+  it('picks a unit that fits', () => {
+    expect(roughDuration(24_000)).toBe('24 sec')
+    expect(roughDuration(375_000)).toBe('6 min')
+    expect(roughDuration(3_000_000)).toBe('50 min')
+    expect(roughDuration(10_125_000)).toBe('2.8 h')
+    expect(roughDuration(24_000_000)).toBe('6.7 h')
+    expect(roughDuration(20 * 3_600_000)).toBe('20 h')
+    expect(roughDuration(3.5 * 86_400_000)).toBe('3.5 days')
   })
 })

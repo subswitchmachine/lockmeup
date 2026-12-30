@@ -54,6 +54,24 @@ describe('PreviewScreen', () => {
     expect(screen.getByText('Wait')).toBeTruthy()
   })
 
+  it('dispatches to the wheel of fortune', () => {
+    const spec: TaskSpec = {
+      kind: 'wheel',
+      segments: [
+        { addMs: 600_000, multiplier: 1, spinAgain: false, mystery: false },
+        { addMs: 0, multiplier: 2, spinAgain: false, mystery: false },
+      ],
+      landed: [0, 1],
+      spins: 2,
+      random: false,
+      capMs: null,
+      slideMs: null,
+    }
+    render(<PreviewScreen spec={spec} onExit={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeTruthy()
+    expect(screen.getByText('2 spins left')).toBeTruthy()
+  })
+
   it('uses "Done" as the next label inside the previewed task', () => {
     // Make a typing task that's already at 0 reps so the proceed panel renders.
     const spec: TaskSpec = {

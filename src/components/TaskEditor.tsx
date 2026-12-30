@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   PIECE_OPTIONS,
   type FocusSensitivity,
@@ -25,6 +25,22 @@ import {
 } from './flowControls'
 import { flushPendingEdits } from '../lib/flowUtils'
 import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
+import {
+  WHEEL_MAX_SEGMENTS,
+  WHEEL_MAX_SPINS,
+  WHEEL_MULTIPLIERS,
+  WHEEL_PRESETS,
+  buildWheel,
+  clampMultiplier,
+  describeWheel,
+  multiplierLabel,
+  newWheelRow,
+  wedgeCount,
+  wheelProblem,
+  type WheelPreset,
+  type WheelSegmentDraft,
+} from '../lib/wheel'
+import { WheelFace } from './WheelFace'
 
 const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   jigsaw: 'Puzzle',
@@ -38,6 +54,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   sequence: 'Sequence',
   steady: 'Steady hand',
   slots: 'Slot machine',
+  wheel: 'Wheel of fortune',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -52,6 +69,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   sequence: 'Watch tiles light up in a sequence, then reproduce it.',
   steady: 'Trace a path from start to end without touching the walls.',
   slots: 'Spin three wheels of images until three keys line up. Pure luck.',
+  wheel: 'Spin a wheel a set number of times, then wait out the time it gives you.',
 }
 
 interface TaskEditorProps {
@@ -116,6 +134,7 @@ export function TaskEditor({ initial, title, onSave, onCancel }: TaskEditorProps
 
 function isValid(draft: TaskDraft): boolean {
   if (draft.kind === 'typing') return draft.line.trim().length > 0
+  if (draft.kind === 'wheel') return wheelProblem(draft.segments) === null
   return true
 }
 
@@ -669,7 +688,196 @@ function Fields({
         </>
       )
     }
+    case 'wheel':
+      return <WheelFields draft={draft} onChange={onChange} />
   }
+}
+
+type WheelDraft = Extract<TaskDraft, { kind: 'wheel' }>
+
+/** The wheel of fortune's fields: spins, the wedge list with a preview, and options. */
+function WheelFields({
+  draft,
+  onChange,
+}: {
+  draft: WheelDraft
+  onChange: (d: TaskDraft) => void
+}) {
+  const rows = draft.segments
+  const { minSpins, maxSpins, cap, blind } = draft
+  const count = wedgeCount(rows)
+  const problem = wheelProblem(rows)
+  const wheel = useMemo(() => buildWheel(rows, blind), [rows, blind])
+  const estimate = useMemo(
+    () => describeWheel({ segments: rows, minSpins, maxSpins, cap }),
+    [rows, minSpins, maxSpins, cap],
+  )
+
+  const setRows = (segments: WheelSegmentDraft[]) => onChange({ ...draft, segments })
+  const setRow = (i: number, patch: Partial<WheelSegmentDraft>) =>
+    setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+
+  return (
+    <>
+      <CountField
+        label="Spins"
+        limit={WHEEL_MAX_SPINS}
+        random={draft.spinsRandom}
+        min={minSpins}
+        max={maxSpins}
+        setRandom={(r) =>
+          onChange({ ...draft, spinsRandom: r, maxSpins: r ? maxSpins : minSpins })
+        }
+        setSingle={(v) => onChange({ ...draft, minSpins: v, maxSpins: v })}
+        setMin={(v) => onChange({ ...draft, minSpins: v, maxSpins: Math.max(v, maxSpins) })}
+        setMax={(v) => onChange({ ...draft, minSpins: Math.min(v, minSpins), maxSpins: v })}
+      />
+      <ModalSection label="Wedges" />
+      <Row label="Start from">
+        {(Object.keys(WHEEL_PRESETS) as WheelPreset[]).map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            className="wheel-preset"
+            onClick={() => setRows(WHEEL_PRESETS[preset].rows())}
+          >
+            {WHEEL_PRESETS[preset].label}
+          </button>
+        ))}
+      </Row>
+      <div className="wheel-editor-preview">
+        <WheelFace segments={wheel} />
+      </div>
+      <div className="wheel-rows">
+        {rows.map((r, i) => {
+          const multiplier = clampMultiplier(r.multiplier)
+          // A draft from a share code may carry a multiplier the list lacks.
+          const multipliers =
+            multiplier === 1 || WHEEL_MULTIPLIERS.includes(multiplier)
+              ? WHEEL_MULTIPLIERS
+              : [...WHEEL_MULTIPLIERS, multiplier].sort((a, b) => a - b)
+          return (
+            <div key={i} className="wheel-row">
+              <select
+                aria-label="Add or take off time"
+                value={r.subtract ? 'subtract' : 'add'}
+                onChange={(e) => setRow(i, { subtract: e.target.value === 'subtract' })}
+              >
+                <option value="add">+ time</option>
+                <option value="subtract">− time</option>
+              </select>
+              <NumberInput value={r.amount} min={0} onChange={(v) => setRow(i, { amount: v })} />
+              <UnitSelect value={r.unit} onChange={(u) => setRow(i, { unit: u })} />
+              <select
+                aria-label="Multiplier"
+                title="Multiplier on the final total (×1 is none)"
+                value={String(multiplier)}
+                onChange={(e) => setRow(i, { multiplier: Number(e.target.value) })}
+              >
+                <option value="1">×1</option>
+                {multipliers.map((m) => (
+                  <option key={m} value={String(m)}>
+                    {multiplierLabel(m)}
+                  </option>
+                ))}
+              </select>
+              <label className="flow-random">
+                <input
+                  type="checkbox"
+                  checked={r.spinAgain}
+                  onChange={(e) => setRow(i, { spinAgain: e.target.checked })}
+                />
+                spin again
+              </label>
+              {!blind && (
+                <label className="flow-random">
+                  <input
+                    type="checkbox"
+                    checked={r.mystery}
+                    onChange={(e) => setRow(i, { mystery: e.target.checked })}
+                  />
+                  mystery
+                </label>
+              )}
+              <span className="wheel-row-copies">
+                <NumberInput
+                  value={r.copies}
+                  // Whatever room the other rows leave on the wheel.
+                  max={Math.max(1, WHEEL_MAX_SEGMENTS - (count - r.copies))}
+                  onChange={(v) => setRow(i, { copies: v })}
+                />
+                <span className="flow-unit">{r.copies === 1 ? 'wedge' : 'wedges'}</span>
+              </span>
+              <button
+                type="button"
+                className="wheel-row-remove"
+                aria-label="Remove wedge"
+                disabled={rows.length <= 1}
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              >
+                ✕
+              </button>
+            </div>
+          )
+        })}
+        <div className="wheel-rows-foot">
+          <button
+            type="button"
+            disabled={count >= WHEEL_MAX_SEGMENTS}
+            onClick={() => setRows([...rows, newWheelRow()])}
+          >
+            + Add wedge
+          </button>
+          <span className="flow-unit">
+            {count} of {WHEEL_MAX_SEGMENTS} wedges
+          </span>
+        </div>
+      </div>
+      {problem && <p className="modal-validation">{problem}</p>}
+      <p className="modal-note">
+        {estimate} Multipliers apply once, to the final total. Every spin is decided when you
+        lock, so the wheel can't be spun again for a better result.
+      </p>
+      <ModalSection label="Options" />
+      <Row label="Blind wheel">
+        <label className="modal-checkbox">
+          <input
+            type="checkbox"
+            checked={blind}
+            onChange={(e) => onChange({ ...draft, blind: e.target.checked })}
+          />
+          Hide every wedge until it is landed on
+        </label>
+      </Row>
+      <Row label="Longest wait">
+        <label className="modal-checkbox">
+          <input
+            type="checkbox"
+            checked={cap.enabled}
+            onChange={(e) => onChange({ ...draft, cap: { ...cap, enabled: e.target.checked } })}
+          />
+          Cap the wait
+        </label>
+        {cap.enabled && (
+          <>
+            <NumberInput
+              value={cap.amount}
+              onChange={(v) => onChange({ ...draft, cap: { ...cap, amount: v } })}
+            />
+            <UnitSelect
+              value={cap.unit}
+              onChange={(u) => onChange({ ...draft, cap: { ...cap, unit: u } })}
+            />
+          </>
+        )}
+      </Row>
+      <ModalSection label="Display" />
+      <SlideshowField
+        value={draft.slideshow}
+        onChange={(s) => onChange({ ...draft, slideshow: s })}
+      />
+    </>
+  )
 }
 
 function ModalSection({ label }: { label: string }) {
@@ -688,6 +896,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function CountField({
   label,
   options,
+  limit,
   random,
   min,
   max,
@@ -698,6 +907,8 @@ function CountField({
 }: {
   label: string
   options?: readonly number[]
+  /** The largest count that can be typed in (number fields only). */
+  limit?: number
   random: boolean
   min: number
   max: number
@@ -710,7 +921,7 @@ function CountField({
     options ? (
       <OptionSelect options={options} value={value} onChange={on} />
     ) : (
-      <NumberInput value={value} onChange={on} />
+      <NumberInput value={value} max={limit} onChange={on} />
     )
   return (
     <Row label={label}>

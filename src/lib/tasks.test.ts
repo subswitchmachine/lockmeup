@@ -387,6 +387,71 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a wheel draft to its wedges and a landing for every spin', () => {
+    const spec = draftToSpec(newDraft('wheel'))
+    expect(spec.kind).toBe('wheel')
+    if (spec.kind === 'wheel') {
+      expect(spec.segments).toHaveLength(8)
+      expect(spec.spins).toBe(3)
+      expect(spec.random).toBe(false)
+      expect(spec.capMs).toBeNull()
+      expect(spec.slideMs).toBeNull()
+      // One landing per spin, plus one for each "spin again" landed on.
+      const extra = spec.landed.filter((i) => spec.segments[i].spinAgain).length
+      expect(spec.landed).toHaveLength(3 + extra)
+      expect(spec.landed.every((i) => i >= 0 && i < spec.segments.length)).toBe(true)
+    }
+  })
+
+  it('draws the wheel spin count from its range', () => {
+    const draft: TaskDraft = { ...newDraft('wheel'), spinsRandom: true, minSpins: 2, maxSpins: 5 }
+    for (let i = 0; i < 50; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'wheel') {
+        expect(spec.spins).toBeGreaterThanOrEqual(2)
+        expect(spec.spins).toBeLessThanOrEqual(5)
+        expect(spec.random).toBe(true)
+      }
+    }
+  })
+
+  it('carries the wheel cap, slideshow and blind option into the spec', () => {
+    const base = newDraft('wheel')
+    if (base.kind !== 'wheel') throw new Error('expected a wheel draft')
+    const spec = draftToSpec({
+      ...base,
+      blind: true,
+      cap: { enabled: true, amount: 2, unit: 'hours' },
+      slideshow: { enabled: true, interval: 'fast' },
+    })
+    if (spec.kind === 'wheel') {
+      expect(spec.capMs).toBe(7_200_000)
+      expect(spec.slideMs).toBe(10_000)
+      expect(spec.segments.every((s) => s.mystery)).toBe(true)
+    }
+  })
+
+  it('clamps wheel values a share code could carry', () => {
+    const base = newDraft('wheel')
+    if (base.kind !== 'wheel') throw new Error('expected a wheel draft')
+    const spec = draftToSpec({
+      ...base,
+      minSpins: 5000,
+      maxSpins: 5000,
+      segments: [
+        { ...base.segments[0], multiplier: 0, copies: 400 },
+        { ...base.segments[0], multiplier: 1e9, spinAgain: true },
+      ],
+    })
+    if (spec.kind === 'wheel') {
+      expect(spec.spins).toBe(50)
+      expect(spec.segments).toHaveLength(24)
+      // No multiplier of zero, and none past the limit.
+      expect(spec.segments.every((s) => s.multiplier > 0 && s.multiplier <= 10)).toBe(true)
+      expect(spec.landed.length).toBeLessThanOrEqual(100)
+    }
+  })
+
   it('enables slideshow timing when the slideshow draft is on', () => {
     const draft: TaskDraft = {
       ...newDraft('wait'),

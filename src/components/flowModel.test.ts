@@ -23,6 +23,7 @@ describe('KIND_LABEL', () => {
       'sequence',
       'steady',
       'slots',
+      'wheel',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -161,5 +162,22 @@ describe('summarize', () => {
       maxFaces: 8,
     }
     expect(summarize(draft)).toBe('1–3 jackpots · 5–8 faces')
+  })
+
+  it('summarises a wheel draft by spins, wedges and options', () => {
+    const base = newDraft('wheel')
+    if (base.kind !== 'wheel') throw new Error('expected a wheel draft')
+    expect(summarize(base)).toBe('3 spins · 8 wedges')
+    expect(summarize({ ...base, minSpins: 1, maxSpins: 1 })).toBe('1 spin · 8 wedges')
+    expect(
+      summarize({
+        ...base,
+        spinsRandom: true,
+        minSpins: 2,
+        maxSpins: 6,
+        blind: true,
+        cap: { enabled: true, amount: 2, unit: 'hours' },
+      }),
+    ).toBe('2–6 spins · 8 wedges · blind · max 2 hours')
   })
 })

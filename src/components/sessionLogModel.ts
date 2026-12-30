@@ -1,5 +1,6 @@
 import type { TaskResult, TaskSpec } from '../lib/tasks'
-import { formatRemaining } from '../lib/time'
+import { formatRemaining, formatShort } from '../lib/time'
+import { historyText, tallySpins, wheelCapped, wheelWaitMs } from '../lib/wheel'
 
 /**
  * Pure formatting helpers shared by the SessionLog UI. Kept separate from the
@@ -18,6 +19,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   tap: 'Tap',
   steady: 'Steady hand',
   slots: 'Slot machine',
+  wheel: 'Wheel of fortune',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -54,12 +56,19 @@ export function specSummary(spec: TaskSpec): string {
       return spec.difficulty
     case 'slots':
       return `${spec.jackpots} ${spec.jackpots === 1 ? 'jackpot' : 'jackpots'} · ${spec.faces} faces`
+    case 'wheel': {
+      // The landings, then what they came to. The spin count is the tally.
+      const tally = tallySpins(spec.segments, spec.landed, spec.spins)
+      const wait = formatShort(wheelWaitMs(tally, spec.capMs))
+      const capped = wheelCapped(tally, spec.capMs) ? ' (capped)' : ''
+      return `${historyText(spec.segments, spec.landed)} · ${wait} wait${capped}`
+    }
   }
 }
 
 /**
  * The log's last column for a result: its error count, or for a slot machine
- * (which has no mistakes to make) the number of spins it took.
+ * or wheel of fortune (which have no mistakes to make) the number of spins.
  */
 export function resultTally(result: TaskResult): string {
   if (result.spins === undefined) return String(result.errors)

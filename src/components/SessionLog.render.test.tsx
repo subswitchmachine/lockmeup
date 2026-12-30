@@ -66,4 +66,22 @@ describe('SessionLog', () => {
     )
     expect(screen.getByText('—')).toBeTruthy()
   })
+
+  it('pairs a result with the task it says it is for, not its place in the list', () => {
+    // The first task's result was lost, so the only result is for the second.
+    const { container } = render(
+      <SessionLog log={log({ results: [{ kind: 'hold', durationMs: 30_000, errors: 2, index: 1 }] })} />,
+    )
+    const config = container.querySelector('.session-log-config')!.textContent
+    expect(config).toMatch(/speed/)
+  })
+
+  it('pairs results without a position in order, as older logs were written', () => {
+    const { container } = render(<SessionLog log={log()} />)
+    const configs = Array.from(container.querySelectorAll('.session-log-config')).map(
+      (c) => c.textContent,
+    )
+    expect(configs[0]).toBe('5m 0s')
+    expect(configs[1]).toMatch(/speed/)
+  })
 })

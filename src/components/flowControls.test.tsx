@@ -34,6 +34,26 @@ describe('NumberInput', () => {
     expect(onChange).toHaveBeenCalledWith(3)
   })
 
+  it('clamps above max back down', () => {
+    const onChange = vi.fn()
+    render(<NumberInput value={5} onChange={onChange} max={24} />)
+    const input = screen.getByRole('spinbutton') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '99' } })
+    expect(onChange).toHaveBeenCalledWith(24)
+  })
+
+  it('puts the field back when a typed value clamps to the one it had', () => {
+    const onChange = vi.fn()
+    render(<NumberInput value={24} onChange={onChange} max={24} />)
+    const input = screen.getByRole('spinbutton') as HTMLInputElement
+    // As in a browser: typing fires `input`, and leaving the field `change`.
+    fireEvent.input(input, { target: { value: '99' } })
+    expect(input.value).toBe('99')
+    fireEvent(input, new Event('change', { bubbles: true }))
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input.value).toBe('24')
+  })
+
   it('Enter blurs the input', () => {
     render(<NumberInput value={5} onChange={() => undefined} />)
     const input = screen.getByRole('spinbutton') as HTMLInputElement

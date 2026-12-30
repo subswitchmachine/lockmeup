@@ -6,15 +6,13 @@ import { HoldTask } from './HoldTask'
 import { TapTask } from './TapTask'
 import { SequenceTask } from './SequenceTask'
 import { JigsawTask2 } from './JigsawTask2'
-import { LockedPanel } from './LockedPanel'
 import { MemoryTask } from './MemoryTask'
-import { ProceedPanel } from './ProceedPanel'
-import { Slideshow } from './Slideshow'
 import { SlidingTask } from './SlidingTask'
 import { SlotsTask } from './SlotsTask'
 import { SteadyTask } from './SteadyTask'
+import { TimedWait } from './TimedWait'
 import { TypingTask } from './TypingTask'
-import { useState } from 'react'
+import { WheelTask } from './WheelTask'
 
 interface PreviewScreenProps {
   spec: TaskSpec
@@ -49,8 +47,8 @@ export function PreviewScreen({ spec, onExit }: PreviewScreenProps) {
 
 function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
   const nextLabel = 'Done'
-  // Only the timed wait task needs `now`/`timeVerified` — hold/focus tick
-  // internally on the local clock. Ticking is harmless for the others.
+  // Only the timed wait needs `now` — hold/focus tick internally on the local
+  // clock. Ticking is harmless for the others.
   const tick = useNow(true)
   const now = trustedNow() ?? tick
 
@@ -97,9 +95,13 @@ function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
     case 'wait':
       return (
         <div className="task-runner">
-          <PreviewWait
+          {/* No key to save under, so the wait begins at once; a preview
+              doesn't need the time verified either. */}
+          <TimedWait
             durationMs={spec.durationMs}
             now={now}
+            timeVerified
+            hideTimer={false}
             slideMs={spec.slideMs}
             nextLabel={nextLabel}
             onComplete={onExit}
@@ -197,37 +199,24 @@ function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
           />
         </div>
       )
-  }
-}
-
-/** A simplified wait runner for preview (no auto-advance; proceed button once finished). */
-function PreviewWait({
-  durationMs,
-  now,
-  slideMs,
-  nextLabel,
-  onComplete,
-}: {
-  durationMs: number
-  now: number
-  slideMs: number | null
-  nextLabel: string
-  onComplete: () => void
-}) {
-  const [start] = useState(() => now)
-  const unlockAt = start + durationMs
-  if (now >= unlockAt) {
-    return <ProceedPanel title="Time's up" note="The wait is over." nextLabel={nextLabel} onComplete={onComplete} />
-  }
-  if (slideMs !== null) {
-    return (
-      <div className="wait-arena">
-        <Slideshow slideMs={slideMs} className="wait-slide" />
-        <div className="wait-overlay">
-          <LockedPanel unlockAt={unlockAt} now={now} timeVerified={true} hideTimer={false} />
+    case 'wheel':
+      return (
+        <div className="task-runner">
+          <WheelTask
+            segments={spec.segments}
+            landed={spec.landed}
+            spins={spec.spins}
+            capMs={spec.capMs}
+            hideSpins={false}
+            hideTotal={false}
+            slideMs={spec.slideMs}
+            now={now}
+            timeVerified
+            preview
+            nextLabel={nextLabel}
+            onComplete={onExit}
+          />
         </div>
-      </div>
-    )
+      )
   }
-  return <LockedPanel unlockAt={unlockAt} now={now} timeVerified={true} hideTimer={false} />
 }

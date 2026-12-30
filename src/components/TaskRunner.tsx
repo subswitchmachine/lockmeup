@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { LockMeta } from '../hooks/useLockbox'
 import type { TaskResult } from '../lib/tasks'
 import { JigsawTask2 } from './JigsawTask2'
@@ -11,15 +11,14 @@ import { TapTask } from './TapTask'
 import { SequenceTask } from './SequenceTask'
 import { SteadyTask } from './SteadyTask'
 import { SlotsTask } from './SlotsTask'
-import { LockedPanel } from './LockedPanel'
-import { ProceedPanel } from './ProceedPanel'
-import { Slideshow } from './Slideshow'
+import { TimedWait } from './TimedWait'
+import { WheelTask } from './WheelTask'
 
 interface TaskRunnerProps {
   meta: LockMeta
   /** Mark the active task complete and advance the series. */
   onTaskComplete: (result: TaskResult) => Promise<void>
-  /** Trusted current time (for `wait` countdowns). */
+  /** Trusted current time once `timeVerified` (for `wait` countdowns). */
   now: number
   timeVerified: boolean
 }
@@ -45,10 +44,12 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
     taskStartRef.current = Date.now()
   }, [completedCount])
 
-  const finish = (errors: number, spins?: number) => {
+  // A task that outlives a reload measures its own time, since the start
+  // taken here is lost with the page. `elapsedMs` is that measure, if it has one.
+  const finish = (errors: number, spins?: number, elapsedMs?: number | null) => {
     onTaskComplete({
       kind: current.kind,
-      durationMs: Date.now() - taskStartRef.current,
+      durationMs: elapsedMs ?? Date.now() - taskStartRef.current,
       errors,
       ...(spins !== undefined && { spins }),
     })
@@ -66,6 +67,7 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
 
   const nextLabel = completedCount === tasks.length - 1 ? 'Unlock' : 'Next task'
   const key = completedCount // fresh mount per task
+  const persistKey = `${meta.lockedAt}:${completedCount}`
 
   switch (current.kind) {
     case 'jigsaw':
@@ -75,7 +77,7 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
           imageId={current.imageId}
           pieces={current.pieces}
           rotate={current.rotate ?? false}
-          persistKey={`${meta.lockedAt}:${completedCount}`}
+          persistKey={persistKey}
           nextLabel={nextLabel}
           onComplete={handleComplete}
         />
@@ -126,15 +128,16 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
     case 'wait':
       return (
         <div className="task-runner">
-          <WaitTask
+          <TimedWait
             key={key}
             durationMs={current.durationMs}
             now={now}
             timeVerified={timeVerified}
             hideTimer={shouldHideTimer(current.random)}
             slideMs={current.slideMs}
+            persistKey={persistKey}
             nextLabel={nextLabel}
-            onComplete={handleComplete}
+            onComplete={(elapsedMs) => finish(0, undefined, elapsedMs)}
           />
         </div>
       )
@@ -230,61 +233,33 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             faces={current.faces}
             jackpots={current.jackpots}
             hideTarget={shouldHideTimer(current.random)}
-            persistKey={`${meta.lockedAt}:${completedCount}`}
+            persistKey={persistKey}
             nextLabel={nextLabel}
             // A slot machine has no mistakes to count; its log entry is the spins.
             onComplete={(spins) => finish(0, spins)}
           />
         </div>
       )
-  }
-}
-
-interface WaitTaskProps {
-  durationMs: number
-  now: number
-  timeVerified: boolean
-  hideTimer: boolean
-  /** Optional background slideshow; null = no slideshow. */
-  slideMs: number | null
-  nextLabel: string
-  onComplete: (errors: number) => void
-}
-
-/**
- * A single timed `wait` step: captures its start at mount and counts down. When
- * the time is up it does not auto-advance — it shows a proceed button so the
- * user moves on deliberately.
- */
-function WaitTask({
-  durationMs,
-  now,
-  timeVerified,
-  hideTimer,
-  slideMs,
-  nextLabel,
-  onComplete,
-}: WaitTaskProps) {
-  const [start] = useState(() => now)
-  const unlockAt = start + durationMs
-  const finished = now >= unlockAt // derived from trusted time — no auto-advance
-
-  if (finished) {
-    return <ProceedPanel title="Time's up" note="The wait is over — you may proceed." nextLabel={nextLabel} onComplete={() => onComplete(0)} />
-  }
-
-  if (slideMs !== null) {
-    return (
-      <div className="wait-arena">
-        <Slideshow slideMs={slideMs} className="wait-slide" />
-        <div className="wait-overlay">
-          <LockedPanel unlockAt={unlockAt} now={now} timeVerified={timeVerified} hideTimer={hideTimer} />
+    case 'wheel':
+      return (
+        <div className="task-runner">
+          <WheelTask
+            key={key}
+            segments={current.segments}
+            landed={current.landed}
+            spins={current.spins}
+            capMs={current.capMs}
+            hideSpins={shouldHideTimer(current.random)}
+            // The wait was built in plain sight, so only hide-all hides it.
+            hideTotal={hideDetails}
+            slideMs={current.slideMs}
+            now={now}
+            timeVerified={timeVerified}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
+            onComplete={(spins, elapsedMs) => finish(0, spins, elapsedMs)}
+          />
         </div>
-      </div>
-    )
+      )
   }
-
-  return (
-    <LockedPanel unlockAt={unlockAt} now={now} timeVerified={timeVerified} hideTimer={hideTimer} />
-  )
 }

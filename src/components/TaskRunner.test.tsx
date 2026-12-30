@@ -1,11 +1,26 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LockMeta } from '../hooks/useLockbox'
+import { loadTaskProgress, saveTaskProgress } from '../lib/taskProgressStore'
 import type { TaskSpec } from '../lib/tasks'
 import { TaskRunner } from './TaskRunner'
 
-afterEach(cleanup)
+vi.mock('../lib/taskProgressStore', () => ({
+  loadTaskProgress: vi.fn(async () => null),
+  saveTaskProgress: vi.fn(async () => undefined),
+  clearTaskProgress: vi.fn(async () => undefined),
+}))
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.mocked(loadTaskProgress).mockReset().mockResolvedValue(null)
+  vi.mocked(saveTaskProgress).mockClear()
+  cleanup()
+})
+
+// Lets a task's saved progress load, and its first save land.
+const settle = () => act(async () => undefined)
 
 const baseOptions: LockMeta['options'] = {
   hideMode: 'show',
@@ -88,19 +103,20 @@ describe('TaskRunner', () => {
     expect(screen.getByLabelText('Time remaining is hidden')).toBeTruthy()
   })
 
-  it('shows the proceed panel with "Unlock" for the last task once its wait is over', () => {
-    // WaitTask captures `start` on mount via useState(() => now), so we have to
+  it('shows the proceed panel with "Unlock" for the last task once its wait is over', async () => {
+    // The wait takes its start from `now` once any saved start has loaded, so
     // mount with `now < unlockAt` and then rerender past the deadline.
     const meta = lock([{ kind: 'wait', durationMs: 1000, random: false, slideMs: null }])
     const { rerender } = render(
       <TaskRunner meta={meta} now={0} timeVerified onTaskComplete={vi.fn()} />,
     )
+    await settle()
     rerender(<TaskRunner meta={meta} now={5000} timeVerified onTaskComplete={vi.fn()} />)
     expect(screen.getByText("Time's up")).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Unlock' })).toBeTruthy()
   })
 
-  it('shows "Next task" on intermediate tasks', () => {
+  it('shows "Next task" on intermediate tasks', async () => {
     const meta = lock([
       { kind: 'wait', durationMs: 1000, random: false, slideMs: null },
       { kind: 'wait', durationMs: 1000, random: false, slideMs: null },
@@ -108,8 +124,59 @@ describe('TaskRunner', () => {
     const { rerender } = render(
       <TaskRunner meta={meta} now={0} timeVerified onTaskComplete={vi.fn()} />,
     )
+    await settle()
     rerender(<TaskRunner meta={meta} now={5000} timeVerified onTaskComplete={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Next task' })).toBeTruthy()
+  })
+
+  it('saves the start of a wait under the lock and step it belongs to', async () => {
+    const meta: LockMeta = {
+      ...lock([
+        { kind: 'wait', durationMs: 1000, random: false, slideMs: null },
+        { kind: 'wait', durationMs: 60_000, random: false, slideMs: null },
+      ]),
+      lockedAt: 777,
+      completedCount: 1,
+    }
+    render(<TaskRunner meta={meta} now={5000} timeVerified onTaskComplete={vi.fn()} />)
+    await settle()
+    expect(loadTaskProgress).toHaveBeenCalledWith('777:1')
+    expect(saveTaskProgress).toHaveBeenCalledWith(
+      '777:1',
+      expect.objectContaining({ waitStart: 5000 }),
+    )
+  })
+
+  it('carries on with a wait that was running before a reload', async () => {
+    vi.mocked(loadTaskProgress).mockResolvedValue({ waitStart: 0, wallStart: 0 })
+    const meta = lock([{ kind: 'wait', durationMs: 90_000, random: false, slideMs: null }])
+    render(<TaskRunner meta={meta} now={60_000} timeVerified onTaskComplete={vi.fn()} />)
+    await settle()
+    expect(screen.getByText('0m 30s')).toBeTruthy()
+  })
+
+  it('holds a wait that has run out until the time is verified', async () => {
+    vi.mocked(loadTaskProgress).mockResolvedValue({ waitStart: 0, wallStart: 0 })
+    const meta = lock([{ kind: 'wait', durationMs: 1000, random: false, slideMs: null }])
+    const { rerender } = render(
+      <TaskRunner meta={meta} now={5000} timeVerified={false} onTaskComplete={vi.fn()} />,
+    )
+    await settle()
+    expect(screen.queryByText("Time's up")).toBeNull()
+    expect(screen.getByText(/Couldn't verify the time online/)).toBeTruthy()
+    rerender(<TaskRunner meta={meta} now={5000} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText("Time's up")).toBeTruthy()
+  })
+
+  it('logs a wait by the time it took across reloads, not since this page loaded', async () => {
+    vi.mocked(loadTaskProgress).mockResolvedValue({ waitStart: 0, wallStart: 1000 })
+    vi.spyOn(Date, 'now').mockReturnValue(3_601_000)
+    const onTaskComplete = vi.fn()
+    const meta = lock([{ kind: 'wait', durationMs: 1000, random: false, slideMs: null }])
+    render(<TaskRunner meta={meta} now={5000} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(onTaskComplete).toHaveBeenCalledWith({ kind: 'wait', durationMs: 3_600_000, errors: 0 })
   })
 
   const slots: TaskSpec = { kind: 'slots', imageIds: ['a', 'b'], faces: 3, jackpots: 4, random: true }
@@ -140,5 +207,83 @@ describe('TaskRunner', () => {
     cleanup()
     render(<TaskRunner meta={meta('hide-all')} now={0} timeVerified onTaskComplete={vi.fn()} />)
     expect(screen.getByText('Jackpots 0')).toBeTruthy()
+  })
+
+  const wheel: TaskSpec = {
+    kind: 'wheel',
+    segments: [
+      { addMs: 600_000, multiplier: 1, spinAgain: false, mystery: false },
+      { addMs: 0, multiplier: 2, spinAgain: false, mystery: false },
+    ],
+    landed: [0, 1],
+    spins: 2,
+    random: true,
+    capMs: null,
+    slideMs: null,
+  }
+  const wheelMeta = (spec: TaskSpec, hideMode: LockMeta['options']['hideMode']): LockMeta => ({
+    ...lock([spec]),
+    options: { ...baseOptions, hideMode },
+  })
+
+  it('renders the wheel of fortune with its spins left and its tally', () => {
+    const { container } = render(
+      <TaskRunner meta={lock([wheel])} now={0} timeVerified onTaskComplete={vi.fn()} />,
+    )
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeTruthy()
+    expect(screen.getByText('2 spins left')).toBeTruthy()
+    expect(container.querySelector('.wheel-tally')).toBeTruthy()
+  })
+
+  it('hides a random spin count under hide-random, but keeps the tally', () => {
+    const { container } = render(
+      <TaskRunner meta={wheelMeta(wheel, 'hide-random')} now={0} timeVerified onTaskComplete={vi.fn()} />,
+    )
+    expect(screen.queryByText(/spins left/)).toBeNull()
+    expect(container.querySelector('.wheel-tally')).toBeTruthy()
+  })
+
+  it('shows a fixed spin count under hide-random', () => {
+    render(
+      <TaskRunner
+        meta={wheelMeta({ ...wheel, random: false }, 'hide-random')}
+        now={0}
+        timeVerified
+        onTaskComplete={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('2 spins left')).toBeTruthy()
+  })
+
+  it('hides the spin count and the tally of a wheel under hide-all', () => {
+    const { container } = render(
+      <TaskRunner
+        meta={wheelMeta({ ...wheel, random: false }, 'hide-all')}
+        now={0}
+        timeVerified
+        onTaskComplete={vi.fn()}
+      />,
+    )
+    expect(screen.queryByText(/spins left/)).toBeNull()
+    expect(container.querySelector('.wheel-tally')).toBeNull()
+  })
+
+  it('logs a finished wheel with its spins', async () => {
+    vi.mocked(loadTaskProgress).mockImplementation(async (key) =>
+      key === '0:0' ? { spun: 2, wallStart: 1000 } : { waitStart: 0, wallStart: 1000 },
+    )
+    vi.spyOn(Date, 'now').mockReturnValue(1_201_000)
+    const onTaskComplete = vi.fn()
+    render(
+      <TaskRunner meta={lock([wheel])} now={1_200_000} timeVerified onTaskComplete={onTaskComplete} />,
+    )
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'wheel',
+      durationMs: 1_200_000,
+      errors: 0,
+      spins: 2,
+    })
   })
 })

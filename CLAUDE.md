@@ -42,9 +42,11 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/patchNotes.ts` | Patch notes entries and the seen flag (localStorage) |
 | `src/lib/puzzleImages.ts` | Registry of bundled images used by puzzle tasks |
 | `src/lib/slots.ts` | Slot machine odds, spin results and wheel geometry |
+| `src/lib/wheel.ts` | Wheel of fortune: building a wheel, drawing spins, totals, geometry, the editor's estimate |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
 | `src/components/TaskRunner.tsx` | Renders the current live task from a `TaskSpec` |
+| `src/components/TimedWait.tsx` | The countdown shared by the `wait` task and the wheel of fortune |
 
 ### Data model
 
@@ -71,10 +73,10 @@ Never measure a duration across both of these — that was a real bug (a session
 finished in seconds reported 18 minutes).
 
 - **Trusted time** (`trustedNow()`, `StoredLock.lockedAt`, `useLockbox.now`) —
-  *enforcement only*: the `maxTotalMs` deadline and timed `wait` tasks. It resists
-  an OS clock set forward, but it can be unavailable (offline → `null`) or wrong
-  (a provider with a bad clock), so it must never appear in something the user
-  reads as elapsed time.
+  *enforcement only*: the `maxTotalMs` deadline and timed waits (`TimedWait`). It
+  resists an OS clock set forward, but it can be unavailable (offline → `null`) or
+  wrong (a provider with a bad clock), so it must never appear in something the
+  user reads as elapsed time.
 - **Device clock** (`Date.now()`, `StoredLock.wallLockedAt`, `useLockbox.wallNow`,
   `unlockedAt`) — *display only*: the "Locked for" header and everything in
   `TaskLog` / `SessionLog`. Always consistent with itself; tampering with it only
@@ -83,6 +85,28 @@ finished in seconds reported 18 minutes).
 `wallLockedAt` is optional — records written before it existed fall back to
 `lockedAt`. `syncTrustedTime()` queries its sources in parallel and takes the
 **median**, so one provider with a skewed clock can't poison the anchor.
+
+`useLockbox.now` is trusted only once `timeVerified` is true; until then it is
+the device clock, good for showing a countdown and nothing else. A timed wait
+therefore **holds** without verified time: `TimedWait` neither starts nor ends
+one. Don't let a wait fall back to the device clock — its start is saved, so
+that would let it be ended by going offline, setting the clock forward and
+reloading. While a lock is active and unverified, `useLockbox` retries the sync
+every `TIME_RETRY_MS` and on the browser's `online` event.
+
+`TimedWait` saves two starts through `taskProgressStore`: `waitStart` (trusted,
+decides when the wait ends) and `wallStart` (device clock, only for the session
+log's duration). A reload carries on with the same wait.
+
+### Session log across reloads
+
+`useLockbox` saves `taskResults` through `taskProgressStore` (key
+`<lockedAt>:results`) after every task and restores them on load, before the
+lock is shown. Each result carries the `index` of its task, and `SessionLog`
+pairs a result with `tasks[result.index]`. Results from older versions have no
+`index` and are paired in order, so keep that fallback. A task that can run
+across a reload (the wait, the wheel) reports its own elapsed time to
+`TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
 
@@ -114,6 +138,17 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - A spin's result is drawn when the spin starts; the animation only shows it. Timers bank the result, so a hidden tab (where `requestAnimationFrame` stops) still settles
 - The wheels follow the canvas-task pattern: animation state in refs, strip transforms written straight to the DOM each frame
 - Jackpots won and spins taken are saved through `taskProgressStore` after every spin, so a reload keeps them. Spins go in the session log through the optional `TaskResult.spins`
+
+### Wheel of fortune
+
+`WheelTask` spins a wheel a set number of times, then waits out the total in a `TimedWait`. The maths lives in `src/lib/wheel.ts`:
+- A wedge can add time (negative takes it off), multiply, grant another spin, or any mix. The wait is the time added up (floored at zero as each wedge lands) times every multiplier landed on: **multipliers apply once, to the final total**, so their order never matters. There is no ×0, and `clampMultiplier` won't let a share code bring one in
+- **Every landing is drawn at lock time** and stored in the spec's `landed`, extra spins from "spin again" included. A spin only animates the next entry. Drawing at spin time would let a reload mid-spin draw again, and here every result counts. The only progress saved is how many spins are done (`{ spun, wallStart }`); the wait's start goes under `<persistKey>:wait`
+- The editor's rows (`WheelSegmentDraft`, each with a `copies` count) become wedges through `buildWheel`, which spaces a row's copies round the wheel and is deterministic, so the editor's preview matches the locked wheel. It also clamps everything, because drafts arrive through share codes: 2–24 wedges, up to 50 spins (100 with extras), and a ceiling on the wait
+- Mystery wedges show "?" until landed on; a blind wheel marks every wedge as mystery
+- The editor's estimate (`estimateWheel`) plays the wheel a few thousand times with a seeded generator, so it is stable between renders
+- The wheel follows the slot machine's pattern: rotation in a ref, transform written straight to the DOM each frame, and a timer banks the landing so a hidden tab still settles
+- Hide modes: hide-random hides the spins left when the count was a range; hide-all also hides the running total, the past landings and the countdown. Each landing is still announced
 
 ### Camera / capture
 

@@ -7,7 +7,7 @@ import {
   saveLock,
   type EncryptedRecord,
 } from '../lib/lockStore'
-import { clearAllTaskProgress } from '../lib/taskProgressStore'
+import { clearAllTaskProgress, loadTaskProgress, saveTaskProgress } from '../lib/taskProgressStore'
 import { syncTrustedTime, trustedNow } from '../lib/trustedTime'
 import { useNow } from './useNow'
 import type { CaptureFrame } from './useAutoCapture'
@@ -19,6 +19,34 @@ const DEFAULT_OPTIONS: LockOptions = {
   maxTotalMs: null,
   maxTotalRandom: false,
   pools: [],
+}
+
+/** How often to try the time sources again while the time is unverified. */
+export const TIME_RETRY_MS = 30_000
+
+/**
+ * Where a lock's finished-task results are kept, so that the session log
+ * survives a reload. It sits with the in-progress task state: it is wiped with
+ * it on a new lock, and never touches the lock record itself.
+ */
+const resultsKey = (lockedAt: number) => `${lockedAt}:results`
+
+/** The results saved for a lock, dropping anything that isn't one. */
+async function loadResults(lockedAt: number): Promise<TaskResult[]> {
+  try {
+    const saved = await loadTaskProgress(resultsKey(lockedAt))
+    if (!Array.isArray(saved)) return []
+    return saved.filter(
+      (r): r is TaskResult =>
+        !!r &&
+        typeof r === 'object' &&
+        typeof r.kind === 'string' &&
+        typeof r.durationMs === 'number' &&
+        typeof r.errors === 'number',
+    )
+  } catch {
+    return [] // nothing stored that can be read: the log starts from here
+  }
 }
 
 /** Migrate persisted records that used the old boolean `hideRandom` field. */
@@ -62,9 +90,11 @@ export interface UseLockboxResult {
   lockedAt: number | null
   /** True until the initial IndexedDB read completes. */
   loading: boolean
-  /** Whether trusted network time is available (timed `wait` tasks need it). */
+  /** Whether trusted network time is available (timed waits need it to start
+   *  and to end). Retried in the background while a lock is active. */
   timeVerified: boolean
-  /** Trusted current time (falls back to OS clock only for countdown display). */
+  /** Trusted current time once `timeVerified`; the OS clock until then, which
+   *  is only good for showing a countdown, never for ending one. */
   now: number
   /** Device-clock now, ticking alongside `now`. Pairs with `meta.wallLockedAt`
    *  for elapsed-time *display*; never use it to gate an unlock. */
@@ -72,7 +102,8 @@ export interface UseLockboxResult {
   /** True once the max-total time limit has elapsed but tasks aren't done — the
    *  user can choose to unlock via `reveal()` (we don't auto-reveal). */
   deadlineReached: boolean
-  /** Per-task results accumulated during the session. */
+  /** Per-task results accumulated during the session. Saved as they come in,
+   *  so a reload keeps them. */
   taskResults: TaskResult[]
   /** How the combo was ultimately unlocked. */
   unlockMethod: 'tasks' | 'maxtime'
@@ -105,6 +136,8 @@ export function useLockbox(): UseLockboxResult {
 
   const recordRef = useRef<EncryptedRecord | null>(null)
   const revealingRef = useRef(false)
+  /** Mirrors `taskResults`, so a completion can append to it and save the lot. */
+  const resultsRef = useRef<TaskResult[]>([])
   const metaRef = useRef<LockMeta | null>(null)
   useEffect(() => {
     metaRef.current = meta
@@ -119,9 +152,14 @@ export function useLockbox(): UseLockboxResult {
   useEffect(() => {
     let cancelled = false
     loadRecord()
-      .then((rec) => {
+      .then(async (rec) => {
+        // Before the lock is shown: a finished lock reveals as soon as it
+        // loads, and its log is built from these.
+        const results = rec ? await loadResults(rec.lockedAt) : []
         if (cancelled) return
         recordRef.current = rec
+        resultsRef.current = results
+        setTaskResults(results)
         setMeta(
           rec
             ? {
@@ -147,6 +185,27 @@ export function useLockbox(): UseLockboxResult {
       cancelled = true
     }
   }, [])
+
+  // One failed sync must not leave a lock unverified until the next reload: a
+  // timed wait neither starts nor ends without trusted time, and the max-total
+  // deadline can't pass. So keep trying while a lock is active, and try at once
+  // when the browser reports that the connection is back.
+  useEffect(() => {
+    if (timeVerified || !ticking) return
+    let cancelled = false
+    const retry = () => {
+      void syncTrustedTime().then((ok) => {
+        if (ok && !cancelled) setTimeVerified(true)
+      })
+    }
+    const id = setInterval(retry, TIME_RETRY_MS)
+    window.addEventListener('online', retry)
+    return () => {
+      cancelled = true
+      clearInterval(id)
+      window.removeEventListener('online', retry)
+    }
+  }, [timeVerified, ticking])
 
   // Decrypt and expose the frames. Shared by the task-complete path and the
   // deadline Unlock button.
@@ -209,6 +268,7 @@ export function useLockbox(): UseLockboxResult {
       setFrames(null)
       setLockedAt(null)
       setMeta({ tasks, completedCount: 0, lockedAt: base, wallLockedAt: wallBase, options })
+      resultsRef.current = []
       setTaskResults([])
       setUnlockMethod('tasks')
       setUnlockedAt(null)
@@ -221,7 +281,12 @@ export function useLockbox(): UseLockboxResult {
     if (!prev || prev.completedCount >= prev.tasks.length) return
     const next = prev.completedCount + 1
     setMeta({ ...prev, completedCount: next })
-    setTaskResults((r) => [...r, result])
+    // Each result carries its task's position: the list has a gap wherever a
+    // result was lost, so position in the list can't stand in for it.
+    const results = [...resultsRef.current, { ...result, index: prev.completedCount }]
+    resultsRef.current = results
+    setTaskResults(results)
+    void saveTaskProgress(resultsKey(prev.lockedAt), results).catch(() => undefined)
     // Persist progress, then sync our cached ciphertext copy.
     const rec = await advanceProgress(next)
     if (rec) recordRef.current = rec
@@ -234,6 +299,7 @@ export function useLockbox(): UseLockboxResult {
     setMeta(null)
     setFrames(null)
     setLockedAt(null)
+    resultsRef.current = []
     setTaskResults([])
     setUnlockMethod('tasks')
     setUnlockedAt(null)

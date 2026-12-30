@@ -1,4 +1,5 @@
 import { randInt } from './random'
+import { roughDuration } from './time'
 
 /**
  * Game maths for the slot machine task, kept free of React so it can be unit
@@ -175,19 +176,6 @@ export function slotsEstimate(d: SlotRanges): {
   const minJackpots = Math.max(1, Math.min(d.minJackpots, d.maxJackpots))
   const maxJackpots = Math.max(1, d.minJackpots, d.maxJackpots)
   return { minOdds, maxOdds, minSpins: minOdds * minJackpots, maxSpins: maxOdds * maxJackpots }
-}
-
-/** A duration to one rough figure: "24 sec", "50 min", "2.8 h", "3.5 days". */
-export function roughDuration(ms: number): string {
-  const sec = ms / 1000
-  if (sec < 90) return `${Math.max(1, Math.round(sec))} sec`
-  const min = sec / 60
-  if (min < 90) return `${Math.round(min)} min`
-  const hours = min / 60
-  const one = (x: number) => String(Math.round(x * 10) / 10)
-  if (hours < 48) return `${hours < 10 ? one(hours) : Math.round(hours)} h`
-  const days = hours / 24
-  return `${days < 10 ? one(days) : Math.round(days)} days`
 }
 
 const count = (x: number) => x.toLocaleString('en-US')

@@ -15,10 +15,12 @@ export function NumberInput({
   value,
   onChange,
   min = 1,
+  max = Infinity,
 }: {
   value: number
   onChange: (v: number) => void
   min?: number
+  max?: number
 }) {
   // Local text mirrors value but lets the user pass through transient empties.
   const [text, setText] = useState(String(value))
@@ -39,19 +41,20 @@ export function NumberInput({
     if (!el) return
     const commit = () => {
       const n = Math.floor(Number(el.value))
-      const clamped = Number.isFinite(n) && n >= min ? n : min
+      const clamped = Number.isFinite(n) && n >= min ? Math.min(n, max) : min
       if (String(clamped) !== el.value) setText(String(clamped))
       if (clamped !== value) onChange(clamped)
     }
     el.addEventListener('change', commit)
     return () => el.removeEventListener('change', commit)
-  }, [onChange, value, min])
+  }, [onChange, value, min, max])
 
   return (
     <input
       ref={ref}
       type="number"
       min={min}
+      max={Number.isFinite(max) ? max : undefined}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {

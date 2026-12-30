@@ -10,8 +10,12 @@ interface SessionLogProps {
 export function SessionLog({ log }: SessionLogProps) {
   const totalMs = log.unlockedAt - log.lockedAt
 
-  // Pair each result with its corresponding task spec (same index).
-  const rows = log.results.map((r, i) => ({ result: r, spec: log.tasks[i] as TaskSpec | undefined }))
+  // Pair each result with its task's spec. A result says which task it is for;
+  // those from older versions don't, and are taken in order from the first.
+  const rows = log.results.map((r, i) => ({
+    result: r,
+    spec: log.tasks[r.index ?? i] as TaskSpec | undefined,
+  }))
 
   return (
     <div className="session-log">

@@ -6,6 +6,13 @@ import { TaskEditor } from './TaskEditor'
 
 afterEach(cleanup)
 
+const wheelDraft = (): Extract<TaskDraft, { kind: 'wheel' }> => {
+  const draft = newDraft('wheel')
+  if (draft.kind !== 'wheel') throw new Error('expected a wheel draft')
+  return draft
+}
+const saveButton = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+
 describe('TaskEditor', () => {
   it('renders the kind title and description by default', () => {
     render(
@@ -92,6 +99,115 @@ describe('TaskEditor', () => {
     render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getAllByRole('combobox')).toHaveLength(2)
     expect(screen.getByText(/1 in 125 to 1 in 1,000 per spin/)).toBeTruthy()
+  })
+
+  it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
+    const { container } = render(
+      <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,
+    )
+    expect(screen.getByRole('heading', { name: 'Wheel of fortune' })).toBeTruthy()
+    expect(container.querySelectorAll('.wheel-row')).toHaveLength(6)
+    expect(container.querySelectorAll('.wheel-editor-preview .wheel-wedge')).toHaveLength(8)
+    expect(screen.getByText('8 of 24 wedges')).toBeTruthy()
+    expect(screen.getByText(/Expect a wait of about \d+ min from about 3\.\d spins/)).toBeTruthy()
+    expect(screen.getByText(/Multipliers apply once, to the final total/)).toBeTruthy()
+  })
+
+  it('offers no multiplier of zero', () => {
+    render(<TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />)
+    const [first] = screen.getAllByLabelText('Multiplier') as HTMLSelectElement[]
+    const values = Array.from(first.options).map((o) => o.value)
+    expect(values).toEqual(['1', '0.5', '1.5', '2', '3'])
+  })
+
+  it('replaces the wedges with a preset', () => {
+    const onSave = vi.fn()
+    const { container } = render(
+      <TaskEditor initial={newDraft('wheel')} onSave={onSave} onCancel={vi.fn()} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cruel' }))
+    expect(screen.getByText('10 of 24 wedges')).toBeTruthy()
+    expect(container.querySelectorAll('.wheel-editor-preview .wheel-wedge')).toHaveLength(10)
+    fireEvent.click(saveButton())
+    const saved = onSave.mock.calls[0][0]
+    expect(saved.kind).toBe('wheel')
+    expect(saved.segments.some((s: { multiplier: number }) => s.multiplier === 3)).toBe(true)
+  })
+
+  it('adds, edits and removes wedges', () => {
+    const onSave = vi.fn()
+    const { container } = render(
+      <TaskEditor initial={newDraft('wheel')} onSave={onSave} onCancel={vi.fn()} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '+ Add wedge' }))
+    expect(container.querySelectorAll('.wheel-row')).toHaveLength(7)
+    expect(screen.getByText('9 of 24 wedges')).toBeTruthy()
+
+    const multipliers = screen.getAllByLabelText('Multiplier')
+    fireEvent.change(multipliers[6], { target: { value: '0.5' } })
+    const signs = screen.getAllByLabelText('Add or take off time')
+    fireEvent.change(signs[6], { target: { value: 'subtract' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove wedge' })[0])
+    expect(container.querySelectorAll('.wheel-row')).toHaveLength(6)
+
+    fireEvent.click(saveButton())
+    const { segments } = onSave.mock.calls[0][0]
+    expect(segments).toHaveLength(6)
+    expect(segments[5]).toMatchObject({ amount: 5, subtract: true, multiplier: 0.5, copies: 1 })
+  })
+
+  it('will not save a wheel on which every wedge spins again', () => {
+    const draft: TaskDraft = {
+      ...wheelDraft(),
+      segments: [{ ...wheelDraft().segments[0], spinAgain: true }],
+    }
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByText(/At least one wedge must not grant another spin/)).toBeTruthy()
+    expect(saveButton().disabled).toBe(true)
+  })
+
+  it('will not save a wheel of one wedge, and stops adding at the limit', () => {
+    const one: TaskDraft = {
+      ...wheelDraft(),
+      segments: [{ ...wheelDraft().segments[0], copies: 1 }],
+    }
+    const { unmount } = render(<TaskEditor initial={one} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByText(/A wheel needs at least 2 wedges/)).toBeTruthy()
+    expect(saveButton().disabled).toBe(true)
+    unmount()
+
+    const full: TaskDraft = {
+      ...wheelDraft(),
+      segments: [{ ...wheelDraft().segments[0], copies: 24 }],
+    }
+    render(<TaskEditor initial={full} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(
+      (screen.getByRole('button', { name: '+ Add wedge' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(saveButton().disabled).toBe(false)
+  })
+
+  it('hides the mystery toggles on a blind wheel, and shows every wedge as "?"', () => {
+    const { container } = render(
+      <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,
+    )
+    expect(screen.getAllByLabelText('mystery')).toHaveLength(6)
+    fireEvent.click(screen.getByLabelText('Hide every wedge until it is landed on'))
+    expect(screen.queryAllByLabelText('mystery')).toHaveLength(0)
+    const labels = Array.from(container.querySelectorAll('.wheel-editor-preview text'))
+    expect(labels.every((t) => t.textContent === '?')).toBe(true)
+  })
+
+  it('sets a cap on the wait and reflects it in what to expect', () => {
+    const onSave = vi.fn()
+    const draft: TaskDraft = { ...wheelDraft(), minSpins: 20, maxSpins: 20 }
+    render(<TaskEditor initial={draft} onSave={onSave} onCancel={vi.fn()} />)
+    // Twenty spins of this wheel run far past two hours, so the cap is the wait.
+    expect(screen.queryByText(/Expect a wait of about 2 h from/)).toBeNull()
+    fireEvent.click(screen.getByLabelText('Cap the wait'))
+    expect(screen.getByText(/Expect a wait of about 2 h from/)).toBeTruthy()
+    fireEvent.click(saveButton())
+    expect(onSave.mock.calls[0][0].cap).toEqual({ enabled: true, amount: 2, unit: 'hours' })
   })
 
   it('enables Save once the typing line is non-blank', () => {

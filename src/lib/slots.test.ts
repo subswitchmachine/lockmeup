@@ -12,7 +12,6 @@ import {
   lastWheelDecides,
   restingFaces,
   rollFaces,
-  roughDuration,
   slotOdds,
   slotsEstimate,
   spinDistance,
@@ -264,18 +263,6 @@ describe('slotsEstimate', () => {
     const e = slotsEstimate({ minFaces: 1, maxFaces: 500, minJackpots: 1, maxJackpots: 1 })
     expect(e.minOdds).toBe(SLOT_MIN_FACES ** 3)
     expect(e.maxOdds).toBe(SLOT_MAX_FACES ** 3)
-  })
-})
-
-describe('roughDuration', () => {
-  it('picks a unit that fits', () => {
-    expect(roughDuration(24_000)).toBe('24 sec')
-    expect(roughDuration(375_000)).toBe('6 min')
-    expect(roughDuration(3_000_000)).toBe('50 min')
-    expect(roughDuration(10_125_000)).toBe('2.8 h')
-    expect(roughDuration(24_000_000)).toBe('6.7 h')
-    expect(roughDuration(20 * 3_600_000)).toBe('20 h')
-    expect(roughDuration(3.5 * 86_400_000)).toBe('3.5 days')
   })
 })
 
