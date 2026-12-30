@@ -19,7 +19,7 @@ npm run preview    # serve the production build
 
 ### Three phases (all in App.tsx)
 
-1. **Design** (`pendingLock === null`, lockbox not loaded) — `FlowBuilder` lets the user build a task flow. Flow-design state is owned by App so it survives the round-trip to phase 2 and back.
+1. **Design** (`pendingLock === null`, lockbox not loaded) — `FlowBuilder` lets the user build a task flow. Flow-design state is owned by App (through `useFlowDesign`) so it survives the round-trip to phase 2 and back; the hook also saves it to localStorage, so it survives a reload and a finished session.
 
 2. **Capture** (`pendingLock !== null`) — camera view + auto-capture. `useAutoCapture` watches for stillness and triggers a burst. After the burst the user reviews frames and clicks "Lock away", which encrypts and stores everything.
 
@@ -33,11 +33,14 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 |------|---------|
 | `src/App.tsx` | Phase router, owns flow-design state |
 | `src/hooks/useLockbox.ts` | Loads IndexedDB record, advances task progress, triggers reveal |
+| `src/hooks/useFlowDesign.ts` | The flow builder's state; restores it from and saves it to localStorage |
 | `src/hooks/useAutoCapture.ts` | Camera burst logic, settle detection |
 | `src/hooks/useCamera.ts` | `getUserMedia` wrapper |
 | `src/lib/tasks.ts` | All task types: `TaskDraft` (editor), `TaskSpec` (runtime), `FlowItem` (flow builder), `expandFlow()` |
 | `src/lib/lockStore.ts` | IndexedDB read/write, AES-GCM encrypt/decrypt via `crypto.ts` |
 | `src/lib/shareConfig.ts` | Share code encode/decode (base64 + rot13 obfuscation, not encryption) |
+| `src/lib/currentDesign.ts` | The design being worked on, in localStorage (`lockmeup:current-design`) |
+| `src/lib/savedDesigns.ts` | Named designs the user saved from the Saved… panel |
 | `src/lib/trustedTime.ts` | External time fetch to resist clock manipulation |
 | `src/lib/patchNotes.ts` | Patch notes entries and the seen flag (localStorage) |
 | `src/lib/puzzleImages.ts` | Registry of bundled images used by puzzle tasks |
@@ -117,6 +120,8 @@ This app is **live**, and a lock can stay active for days. A user may refresh in
 - The runtime must render any `TaskSpec` shape an older version could have stored. Don't change the meaning of existing fields; introduce a new variant/field instead.
 - Custom images live in their own IndexedDB DB (`combo-custom-images`); the same rule applies — a locked session resolves `imageId`s against whatever is stored, so don't drop or re-key that store.
 
+- **Drafts are stored too.** The design being worked on is saved after every change (`currentDesign.ts`), and named designs sit in `savedDesigns.ts`, so a `TaskDraft` can be read back months after it was written. Both come back through `normalizeFlow()` in `tasks.ts`, which fills any field a draft lacks from `newDraft(kind)` and drops a task whose kind it doesn't know. So give every new draft field a default in `newDraft()`, and don't change the meaning of an existing one.
+
 When in doubt, write a record with the old code path and confirm the new code can still open and complete it.
 
 ### Canvas-based tasks
@@ -160,6 +165,12 @@ The camera preview is mirrored (`scaleX(-1)`) but captured frames use raw pixels
 
 `FlowItem` can be a task, a pool (one child drawn at random), or a loop (children repeated N times with optional random repeat count). `expandFlow()` flattens this tree into a flat `TaskSpec[]` at lock time.
 
+The design is saved by `useFlowDesign` on every change and restored at mount:
+- It is stored in the share-code encoding, not plain JSON, because a loaded assignment can hide its tasks from the person doing them
+- Nothing is saved until the user's own images are registered (`ready`). Before that the registry holds only the bundled pools, and a save would record the user's pools as unknown
+- The image pools switched on are saved along with every pool that existed at the time (`knownPools`). That is how `reconcilePools()` tells a pool added since (switched on) from one the user switched off (left off)
+- A lock never reads the saved design: it runs from the `TaskSpec[]` in its own record
+
 The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBoundingClientRect()` at open time — this is intentional to prevent clipping at the bottom of the viewport.
 
 ### Shared images
@@ -175,4 +186,4 @@ Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleI
 - Task editor rows use the `Row` component (label + controls grid). Section dividers use `ModalSection`.
 - `flow-random` is a pill-style toggle label that hides its checkbox visually — the whole label is the click target, `:has(:checked)` drives the active style.
 - Tests are Vitest + Testing Library, colocated as `*.test.ts(x)` next to the code they cover; component tests opt into the DOM with `// @vitest-environment happy-dom`. CI runs lint, tests and build.
-- `newFlowId()` uses a module-level counter for stable React keys — the flow is never persisted in draft form, so this is fine.
+- `newFlowId()` uses a module-level counter for stable React keys. The counter starts again on every page load, so an id is unique only within one load: a flow read from storage must go through `normalizeFlow()`, which gives every item a fresh id. Without that, a task added after a reload can share an id with a restored one, and removing either removes both.

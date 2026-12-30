@@ -5,6 +5,7 @@ import {
   hasRandomStepCount,
   newDraft,
   newFlowId,
+  normalizeFlow,
   resolveDuration,
   type FlowItem,
   type HideMode,
@@ -240,12 +241,18 @@ export function FlowBuilder({
   }
 
   const handleLoadDesign = (d: SavedDesign) => {
-    setItems(d.items)
+    // Fresh ids, so that a task added next can't share one with a saved task,
+    // and any field a newer version has added since the design was saved.
+    setItems(normalizeFlow(d.items))
     setHideMode(d.hideMode)
     setShuffle(d.shuffle)
-    if (d.pools) setPools(d.pools)
-    setMaxTotal(d.maxTotal)
-    onClearConfig()
+    // Only pools that still exist: one of the user's own may have been removed
+    // since. With none left the current choice stays, so one is always on.
+    const usable = (d.pools ?? []).filter((p) => allPoolNames.includes(p))
+    if (usable.length > 0) setPools(usable)
+    if (d.maxTotal) setMaxTotal(d.maxTotal)
+    // No `onClearConfig()` here: it resets the whole design, and this panel
+    // only shows when no assignment is loaded.
     setSavedOpen(false)
   }
 

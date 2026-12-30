@@ -16,6 +16,22 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-30-design-kept',
+    date: '30 December 2026',
+    changes: [
+      {
+        title: 'Your session design is kept',
+        detail:
+          'The tasks and options you set up are now remembered on this device. They are still there after a reload and after a session has ended, so you can run the same session again or change it. A loaded assignment is kept the same way, until you clear it.',
+      },
+      {
+        title: 'Saved designs load',
+        detail:
+          'Load in the Saved… panel left you with a single puzzle instead of the design you had saved. It now brings back the tasks and options of that design.',
+      },
+    ],
+  },
+  {
     id: '2026-12-30-wheel',
     date: '30 December 2026',
     changes: [

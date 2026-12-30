@@ -28,14 +28,16 @@ function rot13(s: string): string {
   })
 }
 
-function encodeAny(value: unknown): string {
+/** The share-code encoding: base64 + rot13, to stop casual reading. */
+export function encodeAny(value: unknown): string {
   const json = JSON.stringify(value)
   const bytes = new TextEncoder().encode(json)
   const binary = Array.from(bytes, (b) => String.fromCharCode(b)).join('')
   return rot13(btoa(binary))
 }
 
-function decodeAny(encoded: string): unknown {
+/** Undoes `encodeAny`. Throws on anything that isn't one of its codes. */
+export function decodeAny(encoded: string): unknown {
   const binary = atob(rot13(encoded.trim()))
   const bytes = Uint8Array.from([...binary].map((c) => c.charCodeAt(0)))
   return JSON.parse(new TextDecoder().decode(bytes))

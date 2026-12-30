@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useCamera } from './hooks/useCamera'
 import { useAutoCapture } from './hooks/useAutoCapture'
 import { useLockbox } from './hooks/useLockbox'
+import { useFlowDesign } from './hooks/useFlowDesign'
 import { CameraView } from './components/CameraView'
 import { MetricsOverlay } from './components/MetricsOverlay'
 import { CaptureCarousel } from './components/CaptureCarousel'
@@ -17,26 +18,14 @@ import { hasSeenAbout, markAboutSeen } from './lib/aboutSeen'
 import { PatchNotesModal } from './components/PatchNotesModal'
 import { hasUnseenPatchNotes, markPatchNotesSeen } from './lib/patchNotes'
 import { DEFAULT_CONFIG } from './lib/captureConfig'
-import {
-  draftToSpec,
-  newDraft,
-  newFlowId,
-  type FlowItem,
-  type HideMode,
-  type LockOptions,
-  type MaxTotalDraft,
-  type TaskDraft,
-  type TaskSpec,
-} from './lib/tasks'
+import { draftToSpec, type LockOptions, type TaskDraft, type TaskSpec } from './lib/tasks'
 import {
   clearShareFromLocation,
   decodeConfig,
   decodeLog,
   readShareFromLocation,
-  type SharedConfig,
   type TaskLog,
 } from './lib/shareConfig'
-import { getCustomPoolsSnapshot, IMAGE_POOLS } from './lib/puzzleImages'
 import { initCustomImages } from './lib/imageLibrary'
 import { formatRemaining } from './lib/time'
 import './App.css'
@@ -85,38 +74,25 @@ function App() {
   // Surfaced when a link couldn't be decoded (e.g. truncated paste).
   const [linkError, setLinkError] = useState<string | null>(null)
 
-  // Flow-design state lives here (not in FlowBuilder) so it survives a round
-  // trip to the capture phase and back via "Edit flow".
-  const [flowItems, setFlowItems] = useState<FlowItem[]>(() => [
-    { id: newFlowId(), type: 'task', task: newDraft('jigsaw') },
-  ])
-  const [flowHideMode, setFlowHideMode] = useState<HideMode>('show')
-  const [loadedConfig, setLoadedConfig] = useState<SharedConfig | null>(null)
-  const [flowShuffle, setFlowShuffle] = useState(false)
-  const [flowPools, setFlowPools] = useState<string[]>(() => IMAGE_POOLS.slice())
-  const [flowMaxTotal, setFlowMaxTotal] = useState<MaxTotalDraft>({
-    enabled: false,
-    random: false,
-    minAmount: 1,
-    maxAmount: 1,
-    unit: 'hours',
-  })
-
   // User-supplied images live as Blobs in IndexedDB; load and register them
   // before any image task renders. A locked session reloading must wait for
   // this — `imageUrl()` is synchronous, so an unready registry would paint
   // bundled fallbacks for puzzles built from the user's own images.
   const [imagesReady, setImagesReady] = useState(false)
+
+  // Flow-design state lives here (not in FlowBuilder) so it survives a round
+  // trip to the capture phase and back via "Edit flow". The hook also saves
+  // it, so it survives a reload and a finished session too.
+  const design = useFlowDesign(imagesReady)
+  const { syncPools } = design
+
   useEffect(() => {
     let cancelled = false
     initCustomImages()
       .then(() => {
-        if (cancelled) return
-        // Default-select any custom pools so they're used like the bundled ones.
-        const customs = getCustomPoolsSnapshot()
-        if (customs.length > 0) {
-          setFlowPools((prev) => [...prev, ...customs.filter((p) => !prev.includes(p))])
-        }
+        // Now that every pool is known: switch on the user's own pools beside
+        // the bundled ones, or settle a saved choice against what still exists.
+        if (!cancelled) syncPools()
       })
       .finally(() => {
         if (!cancelled) setImagesReady(true)
@@ -124,7 +100,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [syncPools])
 
   const captureComplete = capture !== null && capture.frames.length >= DEFAULT_CONFIG.burstCount
 
@@ -154,22 +130,9 @@ function App() {
     setPendingLock(null)
   }
   const handlePreview = (draft: TaskDraft) => {
-    setPreview(draftToSpec(draft, flowPools))
+    setPreview(draftToSpec(draft, design.pools))
   }
-  const handleLoadConfig = (config: SharedConfig) => {
-    setFlowItems(config.items)
-    setFlowHideMode(config.hideMode)
-    setFlowShuffle(config.shuffle)
-    if (config.pools) setFlowPools(config.pools)
-    setLoadedConfig(config)
-  }
-  const handleClearConfig = () => {
-    setLoadedConfig(null)
-    setFlowItems([{ id: newFlowId(), type: 'task', task: newDraft('jigsaw') }])
-    setFlowHideMode('show')
-    setFlowShuffle(false)
-    setFlowPools(IMAGE_POOLS.slice())
-  }
+  const { loadConfig } = design
 
   // Inbound share links: on first mount, if the URL fragment carries a config
   // or log code, decode it, route the user to the right view, and strip the
@@ -182,7 +145,7 @@ function App() {
     queueMicrotask(() => {
       if (incoming.kind === 'config') {
         const config = decodeConfig(incoming.code)
-        if (config) handleLoadConfig(config)
+        if (config) loadConfig(config)
         else setLinkError("That shared link's assignment couldn't be read — the code may be truncated.")
       } else {
         const log = decodeLog(incoming.code)
@@ -191,12 +154,12 @@ function App() {
       }
       clearShareFromLocation()
     })
-  }, [])
+  }, [loadConfig])
 
   // Single-task preview view: takes over the screen with a Back button.
   if (preview) {
     return (
-      <PoolsProvider value={flowPools}>
+      <PoolsProvider value={design.pools}>
         <PreviewScreen spec={preview} onExit={() => setPreview(null)} />
       </PoolsProvider>
     )
@@ -295,19 +258,19 @@ function App() {
     body = (
       <main className="app-main">
         <FlowBuilder
-          items={flowItems}
-          setItems={setFlowItems}
-          hideMode={flowHideMode}
-          setHideMode={setFlowHideMode}
-          shuffle={flowShuffle}
-          setShuffle={setFlowShuffle}
-          pools={flowPools}
-          setPools={setFlowPools}
-          maxTotal={flowMaxTotal}
-          setMaxTotal={setFlowMaxTotal}
-          loadedConfig={loadedConfig}
-          onLoadConfig={handleLoadConfig}
-          onClearConfig={handleClearConfig}
+          items={design.items}
+          setItems={design.setItems}
+          hideMode={design.hideMode}
+          setHideMode={design.setHideMode}
+          shuffle={design.shuffle}
+          setShuffle={design.setShuffle}
+          pools={design.pools}
+          setPools={design.setPools}
+          maxTotal={design.maxTotal}
+          setMaxTotal={design.setMaxTotal}
+          loadedConfig={design.loadedConfig}
+          onLoadConfig={design.loadConfig}
+          onClearConfig={design.clearConfig}
           onContinue={handleContinue}
           onStartNoPhoto={handleStartNoPhoto}
           onPreview={handlePreview}

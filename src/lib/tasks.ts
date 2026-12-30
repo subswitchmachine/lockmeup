@@ -478,9 +478,95 @@ export type FlowItem =
     }
 
 let flowIdCounter = 0
-/** Stable React keys for flow items (flow isn't persisted, so a counter is fine). */
+/**
+ * Stable React keys for flow items. The counter starts again on every page
+ * load, so an id is only unique among the ids of that load: a flow that comes
+ * out of storage goes through `normalizeFlow()` for fresh ones.
+ */
 export function newFlowId(): string {
   return `f${++flowIdCounter}`
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * `got` laid over `def`: whatever `got` lacks, or holds as the wrong sort of
+ * value, comes from `def`. Fields that `def` doesn't know are kept.
+ */
+export function fillDefaults(def: unknown, got: unknown): unknown {
+  if (def === null || def === undefined) return got === undefined ? def : got
+  if (Array.isArray(def)) {
+    if (!Array.isArray(got)) return def
+    // A list of records (the wheel's rows): each is filled from the first.
+    return isRecord(def[0]) ? got.filter(isRecord).map((row) => fillDefaults(def[0], row)) : got
+  }
+  if (isRecord(def)) {
+    if (!isRecord(got)) return def
+    const out: Record<string, unknown> = { ...got }
+    for (const key of Object.keys(def)) out[key] = fillDefaults(def[key], got[key])
+    return out
+  }
+  return typeof got === typeof def ? got : def
+}
+
+/** A stored draft, with any field it lacks filled in. Null if its kind is unknown. */
+function normalizeDraft(raw: unknown): TaskDraft | null {
+  if (!isRecord(raw) || typeof raw.kind !== 'string') return null
+  // An unknown kind falls out of `newDraft`'s switch.
+  const base = newDraft(raw.kind as TaskDraft['kind']) as TaskDraft | undefined
+  return base ? (fillDefaults(base, raw) as TaskDraft) : null
+}
+
+function normalizeChild(raw: unknown): FlowChild | null {
+  if (!isRecord(raw)) return null
+  if (raw.type === 'task') {
+    const task = normalizeDraft(raw.task)
+    return task && { id: newFlowId(), type: 'task', task }
+  }
+  if (raw.type === 'pool' && Array.isArray(raw.tasks)) {
+    const tasks: FlowTask[] = []
+    for (const entry of raw.tasks) {
+      const task = isRecord(entry) ? normalizeDraft(entry.task) : null
+      if (task) tasks.push({ id: newFlowId(), task })
+    }
+    return { id: newFlowId(), type: 'pool', tasks }
+  }
+  return null
+}
+
+/**
+ * A flow as it comes out of storage, made safe to edit: every item gets a fresh
+ * id (see `newFlowId`), every draft gets the fields a newer version has added
+ * since it was saved, and anything that isn't a flow item is dropped. Drafts
+ * can outlive a deploy by months, so **give every new draft field a default in
+ * `newDraft()`**: that is where the missing ones are filled in from.
+ */
+export function normalizeFlow(raw: unknown): FlowItem[] {
+  if (!Array.isArray(raw)) return []
+  const items: FlowItem[] = []
+  for (const entry of raw) {
+    if (isRecord(entry) && entry.type === 'loop' && Array.isArray(entry.children)) {
+      const repeat = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 2)
+      const children: FlowChild[] = []
+      for (const child of entry.children) {
+        const c = normalizeChild(child)
+        if (c) children.push(c)
+      }
+      items.push({
+        id: newFlowId(),
+        type: 'loop',
+        random: entry.random === true,
+        minRepeat: repeat(entry.minRepeat),
+        maxRepeat: repeat(entry.maxRepeat),
+        children,
+      })
+      continue
+    }
+    const child = normalizeChild(entry)
+    if (child) items.push(child)
+  }
+  return items
 }
 
 /**

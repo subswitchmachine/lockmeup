@@ -3,11 +3,13 @@ import {
   applyPunishment,
   draftToSpec,
   expandFlow,
+  fillDefaults,
   flowTaskRange,
   gridForAspect,
   hasRandomStepCount,
   newDraft,
   newFlowId,
+  normalizeFlow,
   penaltyLabel,
   resolveDuration,
   FOCUS_MOTION_LIMIT,
@@ -550,5 +552,172 @@ describe('expandFlow', () => {
       children: [{ id: newFlowId(), type: 'task', task: newDraft('wait') }],
     }
     expect(expandFlow([loop])).toEqual([])
+  })
+})
+
+/** Every id in a flow, nested ones included. */
+function flowIds(items: FlowItem[]): string[] {
+  const ids: string[] = []
+  for (const item of items) {
+    ids.push(item.id)
+    const children = item.type === 'loop' ? item.children : [item]
+    for (const child of children) {
+      if (child !== item) ids.push(child.id)
+      if (child.type === 'pool') ids.push(...child.tasks.map((t) => t.id))
+    }
+  }
+  return ids
+}
+
+/** A flow as plain data without its ids, to compare what is left. */
+const withoutIds = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (key, v) => (key === 'id' ? undefined : v)))
+
+describe('fillDefaults', () => {
+  it('takes the default for a missing or wrongly typed value', () => {
+    expect(fillDefaults({ a: 1, b: 'x', c: true }, { a: 'no', c: false })).toEqual({
+      a: 1,
+      b: 'x',
+      c: false,
+    })
+  })
+
+  it('keeps fields the default does not know, and any value where the default is null', () => {
+    expect(fillDefaults({ a: null }, { a: 7, extra: 'kept' })).toEqual({ a: 7, extra: 'kept' })
+    expect(fillDefaults({ a: null }, {})).toEqual({ a: null })
+  })
+
+  it('goes into nested records and replaces what is not one', () => {
+    const def = { inner: { on: false, speed: 'medium' } }
+    expect(fillDefaults(def, { inner: { on: true } })).toEqual({ inner: { on: true, speed: 'medium' } })
+    expect(fillDefaults(def, { inner: null })).toEqual(def)
+    expect(fillDefaults(def, 'nonsense')).toEqual(def)
+  })
+})
+
+describe('normalizeFlow', () => {
+  const flow = (): FlowItem[] => [
+    taskItem(newDraft('wheel')),
+    {
+      id: newFlowId(),
+      type: 'pool',
+      tasks: [
+        { id: newFlowId(), task: newDraft('typing') },
+        { id: newFlowId(), task: newDraft('tap') },
+      ],
+    },
+    {
+      id: newFlowId(),
+      type: 'loop',
+      random: true,
+      minRepeat: 2,
+      maxRepeat: 5,
+      children: [
+        taskItem(newDraft('hold')) as Extract<FlowItem, { type: 'task' }>,
+        { id: newFlowId(), type: 'pool', tasks: [{ id: newFlowId(), task: newDraft('wait') }] },
+      ],
+    },
+  ]
+
+  it('leaves a well-formed flow as it was, apart from its ids', () => {
+    const original = flow()
+    const stored = JSON.parse(JSON.stringify(original))
+    expect(withoutIds(normalizeFlow(stored))).toEqual(withoutIds(original))
+  })
+
+  it('gives every item a fresh id, nested ones included', () => {
+    // A stored flow keeps the ids of the page load that made it, and the
+    // counter starts again on each load: here every id is the same.
+    const stored = JSON.parse(JSON.stringify(flow(), (key, v) => (key === 'id' ? 'f1' : v)))
+    const ids = flowIds(normalizeFlow(stored))
+    expect(ids).toHaveLength(8)
+    expect(new Set(ids).size).toBe(8)
+    expect(ids).not.toContain('f1')
+    expect(ids).not.toContain(newFlowId())
+  })
+
+  it('fills in the fields a saved draft lacks', () => {
+    // As saved by a version from before the cap and the slideshow existed.
+    const old = { kind: 'wheel', spinsRandom: true, minSpins: 2, maxSpins: 6, segments: [], blind: true }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: old }])
+    expect(item).toMatchObject({
+      type: 'task',
+      task: {
+        ...old,
+        cap: { enabled: false, amount: 2, unit: 'hours' },
+        slideshow: { enabled: false, interval: 'medium' },
+      },
+    })
+  })
+
+  it('fills in a nested record that is only half there', () => {
+    const wait = { ...newDraft('wait'), slideshow: { enabled: true } }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: wait }])
+    expect(item).toMatchObject({ task: { slideshow: { enabled: true, interval: 'medium' } } })
+  })
+
+  it('keeps a punishment as the variant it is', () => {
+    const penalty: Punishment = {
+      mode: 'penalty',
+      random: true,
+      minAmount: 3,
+      maxAmount: 9,
+      unit: 'minutes',
+    }
+    const hold = { ...newDraft('hold'), punishment: penalty }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: hold }])
+    expect(item).toMatchObject({ task: { punishment: penalty } })
+  })
+
+  it("fills in a wheel row's missing fields and drops rows that are not rows", () => {
+    const wheel = { ...newDraft('wheel'), segments: [{ amount: 45, unit: 'minutes' }, null, 'x'] }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: wheel }])
+    const { segments } = (item as { task: Extract<TaskDraft, { kind: 'wheel' }> }).task
+    expect(segments).toHaveLength(1)
+    expect(segments[0]).toMatchObject({ amount: 45, unit: 'minutes', multiplier: 1, spinAgain: false })
+    expect(typeof segments[0].copies).toBe('number')
+  })
+
+  it('drops tasks of a kind it does not know, and anything that is not an item', () => {
+    const stored = [
+      { id: 'f1', type: 'task', task: { kind: 'from-the-future' } },
+      { id: 'f2', type: 'task', task: newDraft('wait') },
+      { id: 'f3', type: 'task' },
+      { id: 'f4', type: 'gadget' },
+      null,
+      'text',
+      {
+        id: 'f5',
+        type: 'pool',
+        tasks: [{ id: 'f6', task: { kind: 'nope' } }, { id: 'f7', task: newDraft('tap') }, 3],
+      },
+    ]
+    const items = normalizeFlow(stored)
+    expect(items.map((i) => i.type)).toEqual(['task', 'pool'])
+    expect(items[1]).toMatchObject({ tasks: [{ task: { kind: 'tap' } }] })
+  })
+
+  it('keeps a loop and its repeats, with a default where they are missing', () => {
+    const stored = [
+      { id: 'f1', type: 'loop', random: true, minRepeat: 3, maxRepeat: 7, children: [] },
+      { id: 'f2', type: 'loop', children: [{ id: 'f3', type: 'task', task: newDraft('wait') }, null] },
+      { id: 'f4', type: 'loop' },
+    ]
+    const items = normalizeFlow(stored)
+    expect(items).toHaveLength(2)
+    expect(items[0]).toMatchObject({ random: true, minRepeat: 3, maxRepeat: 7, children: [] })
+    expect(items[1]).toMatchObject({ random: false, minRepeat: 2, maxRepeat: 2 })
+    expect((items[1] as Extract<FlowItem, { type: 'loop' }>).children).toHaveLength(1)
+  })
+
+  it('gives an empty flow for anything that is not a list', () => {
+    expect(normalizeFlow(null)).toEqual([])
+    expect(normalizeFlow({ items: [] })).toEqual([])
+    expect(normalizeFlow('f1')).toEqual([])
+  })
+
+  it('gives a flow that can still be turned into tasks', () => {
+    const stored = JSON.parse(JSON.stringify(flow()))
+    expect(expandFlow(normalizeFlow(stored)).length).toBeGreaterThan(0)
   })
 })

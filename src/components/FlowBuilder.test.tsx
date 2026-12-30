@@ -10,6 +10,7 @@ import {
   type MaxTotalDraft,
 } from '../lib/tasks'
 import { encodeConfig, type SharedConfig } from '../lib/shareConfig'
+import { IMAGE_POOLS, registerCustomImages } from '../lib/puzzleImages'
 import { FlowBuilder } from './FlowBuilder'
 
 // Reset localStorage between tests so savedDesigns doesn't leak state.
@@ -32,19 +33,27 @@ beforeEach(() => {
   ;(globalThis as unknown as { localStorage: MemoryStorage }).localStorage = new MemoryStorage()
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  registerCustomImages([])
+})
 
 // Wrapper that owns the flow-design state (FlowBuilder is controlled, so we
 // thread state through useState so user actions actually mutate it).
 function Harness({
   initialItems = [],
+  initialPools = [],
   loadedConfig = null,
+  clearResets = false,
   onContinue = vi.fn(),
   onStartNoPhoto = vi.fn(),
   onPreview = vi.fn(),
 }: {
   initialItems?: FlowItem[]
+  initialPools?: string[]
   loadedConfig?: SharedConfig | null
+  /** Clear as the app does it: the whole design goes back to its defaults. */
+  clearResets?: boolean
   onContinue?: ReturnType<typeof vi.fn>
   onStartNoPhoto?: ReturnType<typeof vi.fn>
   onPreview?: ReturnType<typeof vi.fn>
@@ -52,7 +61,7 @@ function Harness({
   const [items, setItems] = useState<FlowItem[]>(initialItems)
   const [hideMode, setHideMode] = useState<HideMode>('show')
   const [shuffle, setShuffle] = useState(false)
-  const [pools, setPools] = useState<string[]>([])
+  const [pools, setPools] = useState<string[]>(initialPools)
   const [maxTotal, setMaxTotal] = useState<MaxTotalDraft>({
     enabled: false,
     random: false,
@@ -75,7 +84,13 @@ function Harness({
       setMaxTotal={setMaxTotal}
       loadedConfig={loaded}
       onLoadConfig={setLoaded}
-      onClearConfig={() => setLoaded(null)}
+      onClearConfig={() => {
+        setLoaded(null)
+        if (!clearResets) return
+        setItems([{ id: newFlowId(), type: 'task', task: newDraft('jigsaw') }])
+        setHideMode('show')
+        setShuffle(false)
+      }}
       onContinue={onContinue}
       onStartNoPhoto={onStartNoPhoto}
       onPreview={onPreview}
@@ -176,6 +191,95 @@ describe('FlowBuilder', () => {
     // didn't throw.
     await act(async () => {
       await Promise.resolve()
+    })
+  })
+
+  describe('a saved design', () => {
+    const store = (items: unknown[], pools: string[] = []) =>
+      localStorage.setItem(
+        'lockmeup:saved-designs',
+        JSON.stringify([
+          {
+            id: 'd1',
+            name: 'Evening',
+            savedAt: Date.now(),
+            items,
+            hideMode: 'hide-all',
+            shuffle: true,
+            pools,
+            maxTotal: { enabled: true, random: false, minAmount: 3, maxAmount: 3, unit: 'hours' },
+          },
+        ]),
+      )
+    const rows = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('.flow-list > .flow-item')).map((li) => li.textContent ?? '')
+    const loadIt = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Saved…' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Load' }))
+    }
+
+    it('loads its tasks and options, where clearing resets the design as the app does', () => {
+      store([
+        { id: 'f1', type: 'task', task: newDraft('wait') },
+        { id: 'f2', type: 'task', task: newDraft('hold') },
+      ])
+      const { container } = render(
+        <Harness clearResets initialItems={[{ id: newFlowId(), type: 'task', task: newDraft('jigsaw') }]} />,
+      )
+      loadIt()
+      expect(rows(container)).toHaveLength(2)
+      expect(rows(container)[0]).toContain('Wait')
+      expect(rows(container)[1]).toContain('Hold')
+      expect((container.querySelector('.flow-option-select') as HTMLSelectElement).value).toBe('hide-all')
+      expect((screen.getByLabelText('Shuffle task order') as HTMLInputElement).checked).toBe(true)
+      expect((screen.getByLabelText(/Max session time/) as HTMLInputElement).checked).toBe(true)
+    })
+
+    it('can be edited one task at a time, whatever ids it was saved with', () => {
+      // Ids repeat across page loads: these two were saved with the same one.
+      store([
+        { id: 'f1', type: 'task', task: newDraft('wait') },
+        { id: 'f1', type: 'task', task: newDraft('hold') },
+      ])
+      const { container } = render(<Harness clearResets />)
+      loadIt()
+      expect(rows(container)).toHaveLength(2)
+      fireEvent.click(container.querySelector('.flow-list > .flow-item button[aria-label="Remove"]')!)
+      expect(rows(container)).toHaveLength(1)
+      expect(rows(container)[0]).toContain('Hold')
+    })
+
+    const poolsOn = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('.flow-pool'))
+        .filter((p) => (p.querySelector('input') as HTMLInputElement).checked)
+        .map((p) => p.querySelector('label')!.textContent)
+
+    it('switches on the pools it was saved with, less any that are gone', () => {
+      registerCustomImages([{ id: 'mine/a.png', url: 'blob:mine', pool: 'mine' }])
+      store([{ id: 'f1', type: 'task', task: newDraft('wait') }], ['mine', 'removed-since'])
+      const { container } = render(<Harness clearResets initialPools={IMAGE_POOLS} />)
+      loadIt()
+      expect(poolsOn(container)).toEqual(['mine'])
+    })
+
+    it('keeps the pools that are on when none of its own still exists', () => {
+      store([{ id: 'f1', type: 'task', task: newDraft('wait') }], ['removed-since'])
+      const { container } = render(<Harness clearResets initialPools={IMAGE_POOLS} />)
+      loadIt()
+      expect(poolsOn(container)).toEqual(IMAGE_POOLS)
+    })
+
+    it('loads even when it was saved without a max time', () => {
+      localStorage.setItem(
+        'lockmeup:saved-designs',
+        JSON.stringify([
+          { id: 'd1', name: 'Old', savedAt: 1, items: [{ id: 'f1', type: 'task', task: newDraft('tap') }], hideMode: 'show', shuffle: false },
+        ]),
+      )
+      const { container } = render(<Harness clearResets />)
+      loadIt()
+      expect(rows(container)).toHaveLength(1)
+      expect(rows(container)[0]).toContain('Tap')
     })
   })
 
