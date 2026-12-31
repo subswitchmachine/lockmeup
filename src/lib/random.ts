@@ -16,11 +16,25 @@ export function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]
 }
 
-/** In-place Fisher–Yates shuffle; returns the same array for convenience. */
-export function shuffle<T>(arr: T[]): T[] {
+/**
+ * In-place Fisher–Yates shuffle; returns the same array for convenience. Pass
+ * `rand` for a repeatable shuffle (see `seeded`).
+ */
+export function shuffle<T>(arr: T[], rand: () => number = Math.random): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(rand() * (i + 1))
     ;[arr[i], arr[j]] = [arr[j], arr[i]]
   }
   return arr
+}
+
+/** A small seeded generator (mulberry32), so an estimate is the same each time. */
+export function seeded(seed: number): () => number {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), a | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }

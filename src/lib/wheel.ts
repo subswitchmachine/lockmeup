@@ -1,3 +1,4 @@
+import { seeded } from './random'
 import { UNIT_MS, formatShort, roughDuration, type DurationUnit } from './time'
 
 /**
@@ -400,17 +401,6 @@ export function wedgePath(index: number, n: number, r: number): string {
     return `${fix(r * Math.sin(rad))} ${fix(-r * Math.cos(rad))}`
   }
   return `M0 0L${point(index * sweep)}A${r} ${r} 0 0 1 ${point((index + 1) * sweep)}Z`
-}
-
-/** A small seeded generator (mulberry32), so an estimate is the same each time. */
-function seeded(seed: number): () => number {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), a | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 interface WheelRanges {

@@ -46,6 +46,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/puzzleImages.ts` | Registry of bundled images used by puzzle tasks |
 | `src/lib/slots.ts` | Slot machine odds, spin results and wheel geometry |
 | `src/lib/wheel.ts` | Wheel of fortune: building a wheel, drawing spins, totals, geometry, the editor's estimate |
+| `src/lib/blackjack.ts` | Blackjack: cards, hand values, playing a hand out of a shoe, what a hand is worth, the editor's estimate |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
 | `src/components/TaskRunner.tsx` | Renders the current live task from a `TaskSpec` |
@@ -108,7 +109,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel) reports its own elapsed time to
+across a reload (the wait, the wheel, blackjack) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -155,6 +156,20 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - The wheel follows the slot machine's pattern: rotation in a ref, transform written straight to the DOM each frame, and a timer banks the landing so a hidden tab still settles
 - Hide modes: hide-random hides the spins left when the count was a range; hide-all also hides the running total, the past landings and the countdown. Each landing is still announced
 
+### Blackjack
+
+`BlackjackTask` is blackjack against the dealer until a set number of hands is won. The maths lives in `src/lib/blackjack.ts`:
+- A card is a number 0–51, with its rank and suit as text in the corners. Only the aces, tens and face cards carry a pool image, one of their own per rank and suit (`cardImage`): the spec holds up to 20, picked at lock time, and they repeat when the pool is smaller. A low card (2 to 9) is plain, with its rank and suit large in the middle. The card back is drawn, like the slot machine's key
+- The rules: hit, stand, or double on the first two cards (one more card, and the hand counts twice, win or lose). No split. The dealer checks for blackjack first and stands on every 17. A natural counts as one win, a push as nothing
+- A loss costs nothing (`'none'`) or a win (`'lose-win'`, floored at zero). `lossMode()` reads anything else as `'none'`, and `clampWins` holds the target to a ceiling that depends on the mode, because drafts arrive through share codes and the hands needed grow fast when a loss costs a win
+- **A hand is a function of the shoe, where it starts and the player's actions** (`replayHand`). The progress saved is `{ won, hands, shoe, pos, actions }`, where `won` and `hands` leave out the hand on the table. That hand's result is worked out from the cards each time, so it can't be counted twice
+- **Save, then show.** A new shoe is saved before its first card is dealt, and each action before the card it turns over is shown (`commit` in `BlackjackTask`). A reload therefore brings back the same hand with the same cards to come. Don't draw a card at the moment it is needed: that would let a reload swap a bad card
+- Cards go down on timers (`revealSteps`), not on the animation, so a hidden tab still plays the hand out
+- The task opens with a hand being dealt: the first hand deals itself once the saved game has been read, and Deal is only for the hands after it. A hand restored from before a reload is left as it stood
+- A natural ends the hand before the player has made a move, so it is told in two beats: the table holds with the hand named and its two cards lit (`BJ_NATURAL_MS`), then its images come up large under a "Blackjack!" heading, each with its card's index (`BJ_SHOWCASE_MS`). Neither can be skipped
+- The editor's estimate plays basic strategy over 40,000 hands with a seeded generator for the odds of a hand (`handOdds`, kept per shoe size), then solves for the hands needed (`expectedHands`)
+- Hands played go in the session log through the optional `TaskResult.hands`. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -175,7 +190,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 

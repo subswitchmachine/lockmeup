@@ -142,6 +142,14 @@ describe('specSummary', () => {
     expect(specSummary({ ...spec, jackpots: 1 })).toBe('1 jackpot · 8 faces')
   })
 
+  it('renders blackjack as wins, decks and what a loss costs', () => {
+    const spec: TaskSpec = { kind: 'blackjack', imageIds: ['a'], wins: 3, random: false, decks: 6, onLoss: 'none' }
+    expect(specSummary(spec)).toBe('3 wins · 6 decks')
+    expect(specSummary({ ...spec, wins: 1, decks: 1, onLoss: 'lose-win' })).toBe(
+      '1 win · 1 deck · a loss costs a win',
+    )
+  })
+
   it('renders a wheel as its landings and the wait they came to', () => {
     const spec: TaskSpec = {
       kind: 'wheel',
@@ -173,6 +181,13 @@ describe('resultTally', () => {
       '1,243 spins',
     )
     expect(resultTally({ kind: 'slots', durationMs: 1000, errors: 0, spins: 1 })).toBe('1 spin')
+  })
+
+  it('is the hand count for blackjack', () => {
+    expect(resultTally({ kind: 'blackjack', durationMs: 1000, errors: 0, hands: 1240 })).toBe(
+      '1,240 hands',
+    )
+    expect(resultTally({ kind: 'blackjack', durationMs: 1000, errors: 0, hands: 1 })).toBe('1 hand')
   })
 
   it('is the spin count for a wheel of fortune', () => {

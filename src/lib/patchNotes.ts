@@ -22,6 +22,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-31-blackjack',
+    date: '31 December 2026',
+    changes: [
+      {
+        title: 'New task: Blackjack',
+        detail:
+          'Play blackjack against the dealer until you have won a set number of hands; the number can be a random range. The aces, tens and face cards each carry their own image from your pools; the cards from 2 to 9 are plain. You can hit, stand, or double on your first two cards: a double takes one more card and counts twice, win or lose. There is no splitting, the dealer stands on 17, and a push counts for nothing. A lost hand either costs nothing or takes a win away, as you choose, and the task editor shows how many hands to expect. A natural blackjack shows its images large for a few seconds. The cards are fixed before you see them, so reloading the page brings back the same hand with the same cards to come.',
+      },
+    ],
+  },
+  {
     id: '2026-12-30-design-kept',
     date: '30 December 2026',
     changes: [

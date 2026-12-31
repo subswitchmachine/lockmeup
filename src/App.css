@@ -1383,6 +1383,357 @@
   }
 }
 
+/* ---- Blackjack task ---- */
+.bj {
+  position: relative;
+  align-self: stretch;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  container-type: size;
+}
+
+.bj-body {
+  /* The width of one card. Four across (more overlap) and two rows down have
+     to fit next to the header, the totals and the buttons. */
+  --card-w: max(52px, min(calc((100cqw - 48px) / 4), calc((100cqh - 190px) * 5 / 14), 230px));
+  --row-w: calc(var(--card-w) * 4 + 24px);
+  width: calc(var(--row-w) + 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bj-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 22px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.bj-status.win {
+  color: var(--pass);
+  font-weight: 700;
+}
+
+.bj-status.loss {
+  color: var(--fail);
+  font-weight: 600;
+}
+
+.bj-score {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bj-count {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.bj-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.bj-table.win {
+  border-color: var(--pass);
+  box-shadow: 0 0 22px 3px color-mix(in srgb, var(--pass) 45%, transparent);
+}
+
+.bj-table.loss {
+  border-color: color-mix(in srgb, var(--fail) 60%, var(--border));
+}
+
+.bj-side-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  height: 18px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.bj-total {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.bj-hand {
+  display: flex;
+  justify-content: center;
+  width: var(--row-w);
+  height: calc(var(--card-w) * 1.4);
+}
+
+.bj-card {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--card-w);
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: calc(var(--card-w) * 0.07);
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+  animation: bj-deal 0.24s ease-out;
+}
+
+/* Up to four cards sit side by side; a longer hand overlaps to fit the row,
+   leaving the index in each card's top left corner in view. */
+.bj-card + .bj-card {
+  margin-left: min(8px, calc((var(--row-w) - var(--n) * var(--card-w)) / (var(--n) - 1)));
+}
+
+.bj-card.turned {
+  animation: bj-turn 0.28s ease-out;
+}
+
+/* A natural: the two cards that made it are ringed and lift once. */
+.bj-side.lit .bj-card {
+  box-shadow:
+    0 0 0 3px var(--pass),
+    0 0 18px 2px color-mix(in srgb, var(--pass) 55%, transparent);
+  animation: bj-lit 0.7s ease-out;
+}
+
+.bj-side.lit .bj-total {
+  color: var(--pass);
+}
+
+.bj-card.back {
+  border: calc(var(--card-w) * 0.05) solid #fff;
+  outline: 1px solid rgba(0, 0, 0, 0.25);
+  outline-offset: -1px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--accent) 0 7px,
+    color-mix(in srgb, var(--accent) 65%, #000) 7px 14px
+  );
+}
+
+.bj-card img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A card with no image: its rank over its suit, large, in the middle. */
+.bj-plain {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #1b1b1f;
+  font-size: calc(var(--card-w) * 0.46);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+
+.bj-plain span {
+  font-size: 0.7em;
+}
+
+.bj-card.red .bj-plain {
+  color: #c62828;
+}
+
+.bj-index {
+  position: absolute;
+  top: 4%;
+  left: 5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 1.15em;
+  padding: 0.12em 0.18em;
+  border-radius: 0.25em;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1b1b1f;
+  font-size: max(12px, calc(var(--card-w) * 0.16));
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.bj-index.low {
+  top: auto;
+  left: auto;
+  bottom: 4%;
+  right: 5%;
+  transform: rotate(180deg);
+}
+
+.bj-card.red .bj-index {
+  color: #c62828;
+}
+
+.bj-controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bj-btn {
+  flex: 0 1 140px;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.bj-btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A natural, on the slot machine's showcase: its name, then the two images
+   side by side, each over the index of the card it was on. */
+.bj-showcase {
+  gap: 8px;
+  /* Nearly solid: the table behind would otherwise show between the images. */
+  background: color-mix(in srgb, var(--bg) 97%, transparent);
+}
+
+.bj-showcase-title {
+  flex: none;
+  font-size: clamp(24px, 9cqw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--pass);
+  animation: bj-title 0.45s ease-out;
+}
+
+/* The pair sits together in the middle, like the two cards it came from. */
+.bj-showcase .bj-showcase-images {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.bj-showcase-images figure {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The height is spelled out (the stage, less the heading, the caption and the
+   bar; and no more than a portrait image at half the width), so that each
+   image takes its own width from it and its caption sits right under it. */
+.bj-showcase .bj-showcase-images img {
+  flex: none;
+  width: auto;
+  max-width: 100%;
+  height: max(80px, min(calc(100cqh - 150px), calc((100cqw - 12px) * 0.75)));
+}
+
+.bj-showcase-images figcaption {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: #fff;
+  color: #1b1b1f;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.bj-showcase-images figcaption.red {
+  color: #c62828;
+}
+
+@keyframes bj-lit {
+  0% {
+    transform: none;
+  }
+  35% {
+    transform: translateY(-6px) scale(1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes bj-title {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bj-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bj-turn {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: none;
+  }
+}
+
 /* ---- Wheel of fortune task ---- */
 .wheel {
   position: relative;

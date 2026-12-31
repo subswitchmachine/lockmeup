@@ -11,6 +11,7 @@ import { TapTask } from './TapTask'
 import { SequenceTask } from './SequenceTask'
 import { SteadyTask } from './SteadyTask'
 import { SlotsTask } from './SlotsTask'
+import { BlackjackTask } from './BlackjackTask'
 import { TimedWait } from './TimedWait'
 import { WheelTask } from './WheelTask'
 
@@ -46,12 +47,16 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
 
   // A task that outlives a reload measures its own time, since the start
   // taken here is lost with the page. `elapsedMs` is that measure, if it has one.
-  const finish = (errors: number, spins?: number, elapsedMs?: number | null) => {
+  const finish = (
+    errors: number,
+    tally: Pick<TaskResult, 'spins' | 'hands'> = {},
+    elapsedMs?: number | null,
+  ) => {
     onTaskComplete({
       kind: current.kind,
       durationMs: elapsedMs ?? Date.now() - taskStartRef.current,
       errors,
-      ...(spins !== undefined && { spins }),
+      ...tally,
     })
   }
   const handleComplete = (errors: number) => finish(errors)
@@ -137,7 +142,7 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             slideMs={current.slideMs}
             persistKey={persistKey}
             nextLabel={nextLabel}
-            onComplete={(elapsedMs) => finish(0, undefined, elapsedMs)}
+            onComplete={(elapsedMs) => finish(0, {}, elapsedMs)}
           />
         </div>
       )
@@ -236,7 +241,7 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             persistKey={persistKey}
             nextLabel={nextLabel}
             // A slot machine has no mistakes to count; its log entry is the spins.
-            onComplete={(spins) => finish(0, spins)}
+            onComplete={(spins) => finish(0, { spins })}
           />
         </div>
       )
@@ -257,7 +262,24 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             timeVerified={timeVerified}
             persistKey={persistKey}
             nextLabel={nextLabel}
-            onComplete={(spins, elapsedMs) => finish(0, spins, elapsedMs)}
+            onComplete={(spins, elapsedMs) => finish(0, { spins }, elapsedMs)}
+          />
+        </div>
+      )
+    case 'blackjack':
+      return (
+        <div className="task-runner">
+          <BlackjackTask
+            key={key}
+            imageIds={current.imageIds}
+            wins={current.wins}
+            decks={current.decks}
+            onLoss={current.onLoss}
+            hideTarget={shouldHideTimer(current.random)}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
+            // A lost hand is not a mistake; the log entry is the hands played.
+            onComplete={(hands, elapsedMs) => finish(0, { hands }, elapsedMs)}
           />
         </div>
       )

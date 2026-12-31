@@ -209,6 +209,59 @@ describe('TaskRunner', () => {
     expect(screen.getByText('Jackpots 0')).toBeTruthy()
   })
 
+  const blackjack: TaskSpec = {
+    kind: 'blackjack',
+    imageIds: ['a', 'b'],
+    wins: 4,
+    random: true,
+    decks: 1,
+    onLoss: 'none',
+  }
+
+  it('renders blackjack with its win target', () => {
+    render(<TaskRunner meta={lock([blackjack])} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Deal' })).toBeTruthy()
+    expect(screen.getByText('Wins 0 / 4')).toBeTruthy()
+  })
+
+  it('hides a random win target under hide-random, and a fixed one only under hide-all', () => {
+    const meta = (spec: TaskSpec, hideMode: LockMeta['options']['hideMode']): LockMeta => ({
+      ...lock([spec]),
+      options: { ...baseOptions, hideMode },
+    })
+    const fixed: TaskSpec = { ...blackjack, random: false }
+    render(<TaskRunner meta={meta(blackjack, 'hide-random')} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Wins 0')).toBeTruthy()
+    cleanup()
+    render(<TaskRunner meta={meta(fixed, 'hide-random')} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Wins 0 / 4')).toBeTruthy()
+    cleanup()
+    render(<TaskRunner meta={meta(fixed, 'hide-all')} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Wins 0')).toBeTruthy()
+  })
+
+  it('logs the hands a game of blackjack took', async () => {
+    const onTaskComplete = vi.fn()
+    // A saved game with the last win already banked.
+    vi.mocked(loadTaskProgress).mockResolvedValue({
+      won: 4,
+      hands: 9,
+      shoe: Array.from({ length: 52 }, (_, i) => i),
+      pos: 0,
+      actions: null,
+    })
+    render(<TaskRunner meta={lock([blackjack])} now={0} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    expect(loadTaskProgress).toHaveBeenCalledWith('0:0')
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'blackjack',
+      durationMs: expect.any(Number),
+      errors: 0,
+      hands: 9,
+    })
+  })
+
   const wheel: TaskSpec = {
     kind: 'wheel',
     segments: [

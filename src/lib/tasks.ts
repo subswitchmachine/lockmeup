@@ -1,3 +1,11 @@
+import {
+  BJ_DEFAULT_DECKS,
+  BJ_PICTURE_CARDS,
+  clampDecks,
+  clampWins,
+  lossMode,
+  type BlackjackLoss,
+} from './blackjack'
 import { pickDistinctImages, pickRandomImage } from './puzzleImages'
 import { pick, randInt, shuffle } from './random'
 import { clampFaces } from './slots'
@@ -30,6 +38,8 @@ export interface TaskResult {
   errors: number
   /** Slot machine and wheel of fortune: spins taken. Absent for other tasks. */
   spins?: number
+  /** Blackjack: hands played. Absent for other tasks. */
+  hands?: number
   /**
    * Position of the task in the series. Absent on results recorded by older
    * versions, which are taken to be in order from the first task.
@@ -188,6 +198,19 @@ export type TaskSpec =
       /** Slideshow behind the wait that follows the spins; null = none. */
       slideMs: number | null
     }
+  | {
+      kind: 'blackjack'
+      /** The images on the aces, tens and face cards, one per rank and suit (see `cardImage`). */
+      imageIds: string[]
+      /** Wins needed to finish. */
+      wins: number
+      /** Whether `wins` was drawn from a range (drives hide-random). */
+      random: boolean
+      /** Decks in the shoe. */
+      decks: number
+      /** What a lost hand costs. */
+      onLoss: BlackjackLoss
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -330,6 +353,14 @@ export type TaskDraft =
       cap: WheelCapDraft
       slideshow: SlideshowDraft
     }
+  | {
+      kind: 'blackjack'
+      winsRandom: boolean
+      minWins: number
+      maxWins: number
+      decks: number
+      onLoss: BlackjackLoss
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -452,6 +483,15 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         blind: false,
         cap: { enabled: false, amount: 2, unit: 'hours' },
         slideshow: { enabled: false, interval: 'medium' },
+      }
+    case 'blackjack':
+      return {
+        kind,
+        winsRandom: false,
+        minWins: 5,
+        maxWins: 5,
+        decks: BJ_DEFAULT_DECKS,
+        onLoss: 'none',
       }
   }
 }
@@ -776,6 +816,19 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         random: draft.minSpins !== draft.maxSpins,
         capMs: capToMs(draft.cap),
         slideMs: draft.slideshow.enabled ? SLIDE_INTERVAL_MS[draft.slideshow.interval] : null,
+      }
+    }
+    case 'blackjack': {
+      // Clamped here because a draft can arrive through a share code, and the
+      // hands needed grow fast with the target when a loss costs a win.
+      const onLoss = lossMode(draft.onLoss)
+      return {
+        kind: 'blackjack',
+        imageIds: pickDistinctImages(BJ_PICTURE_CARDS, pools),
+        wins: clampWins(randInt(draft.minWins, draft.maxWins), onLoss),
+        random: draft.minWins !== draft.maxWins,
+        decks: clampDecks(draft.decks),
+        onLoss,
       }
     }
   }

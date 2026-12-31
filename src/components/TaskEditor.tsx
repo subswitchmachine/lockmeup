@@ -24,6 +24,13 @@ import {
   UnitSelect,
 } from './flowControls'
 import { flushPendingEdits } from '../lib/flowUtils'
+import {
+  BJ_DECK_OPTIONS,
+  BJ_MAX_WINS,
+  clampDecks,
+  describeBlackjack,
+  lossMode,
+} from '../lib/blackjack'
 import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
 import {
   WHEEL_MAX_SEGMENTS,
@@ -55,6 +62,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   steady: 'Steady hand',
   slots: 'Slot machine',
   wheel: 'Wheel of fortune',
+  blackjack: 'Blackjack',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -70,6 +78,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   steady: 'Trace a path from start to end without touching the walls.',
   slots: 'Spin three wheels of images until three keys line up. Pure luck.',
   wheel: 'Spin a wheel a set number of times, then wait out the time it gives you.',
+  blackjack: 'Play blackjack against the dealer until you have won enough hands.',
 }
 
 interface TaskEditorProps {
@@ -690,6 +699,59 @@ function Fields({
     }
     case 'wheel':
       return <WheelFields draft={draft} onChange={onChange} />
+    case 'blackjack': {
+      // A draft from a share code may carry values the fields don't offer.
+      const loss = lossMode(draft.onLoss)
+      const limit = BJ_MAX_WINS[loss]
+      return (
+        <>
+          <CountField
+            label="Wins needed"
+            limit={limit}
+            random={draft.winsRandom}
+            min={draft.minWins}
+            max={draft.maxWins}
+            setRandom={(r) =>
+              onChange({ ...draft, winsRandom: r, maxWins: r ? draft.maxWins : draft.minWins })
+            }
+            setSingle={(v) => onChange({ ...draft, minWins: v, maxWins: v })}
+            setMin={(v) => onChange({ ...draft, minWins: v, maxWins: Math.max(v, draft.maxWins) })}
+            setMax={(v) => onChange({ ...draft, minWins: Math.min(v, draft.minWins), maxWins: v })}
+          />
+          <Row label="A lost hand">
+            <select
+              value={loss}
+              onChange={(e) => {
+                // The most wins that can be asked for depends on this.
+                const onLoss = lossMode(e.target.value)
+                const cap = (v: number) => Math.min(v, BJ_MAX_WINS[onLoss])
+                onChange({
+                  ...draft,
+                  onLoss,
+                  minWins: cap(draft.minWins),
+                  maxWins: cap(draft.maxWins),
+                })
+              }}
+            >
+              <option value="none">Costs nothing</option>
+              <option value="lose-win">Takes a win away</option>
+            </select>
+          </Row>
+          <Row label="Decks in the shoe">
+            <OptionSelect
+              options={BJ_DECK_OPTIONS}
+              value={clampDecks(draft.decks)}
+              onChange={(v) => onChange({ ...draft, decks: v })}
+            />
+          </Row>
+          <p className="modal-note">
+            {describeBlackjack(draft)} Hit, stand or double: a double counts twice, win or lose,
+            and a push counts for nothing. These are averages for sound play, so a run of bad cards
+            or bad calls can take several times longer.
+          </p>
+        </>
+      )
+    }
   }
 }
 

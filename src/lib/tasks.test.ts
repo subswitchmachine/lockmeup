@@ -389,6 +389,53 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a blackjack draft to its wins, its shoe and an image for each card', () => {
+    const spec = draftToSpec(newDraft('blackjack'))
+    expect(spec.kind).toBe('blackjack')
+    if (spec.kind === 'blackjack') {
+      expect(spec.wins).toBe(5)
+      expect(spec.random).toBe(false)
+      expect(spec.decks).toBe(6)
+      expect(spec.onLoss).toBe('none')
+      expect(spec.imageIds.length).toBeGreaterThan(0)
+      expect(spec.imageIds.length).toBeLessThanOrEqual(20)
+      expect(new Set(spec.imageIds).size).toBe(spec.imageIds.length)
+    }
+  })
+
+  it('draws blackjack wins from their range, and marks them random', () => {
+    const draft: TaskDraft = { ...newDraft('blackjack'), winsRandom: true, minWins: 2, maxWins: 4 }
+    for (let i = 0; i < 30; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'blackjack') {
+        expect(spec.wins).toBeGreaterThanOrEqual(2)
+        expect(spec.wins).toBeLessThanOrEqual(4)
+        expect(spec.random).toBe(true)
+      }
+    }
+  })
+
+  it('clamps blackjack values a share code could carry', () => {
+    const wild = { ...newDraft('blackjack'), minWins: 9999, maxWins: 9999, decks: 40 }
+    const costly = draftToSpec({ ...wild, onLoss: 'lose-win' } as TaskDraft)
+    if (costly.kind === 'blackjack') {
+      expect(costly.wins).toBe(50)
+      expect(costly.decks).toBe(8)
+      expect(costly.onLoss).toBe('lose-win')
+    }
+    // A loss mode this version doesn't know is played as no penalty.
+    const unknown = draftToSpec({ ...wild, onLoss: 'reset' } as unknown as TaskDraft)
+    if (unknown.kind === 'blackjack') {
+      expect(unknown.wins).toBe(500)
+      expect(unknown.onLoss).toBe('none')
+    }
+    const none = draftToSpec({ ...newDraft('blackjack'), minWins: 0, maxWins: 0, decks: 0 } as TaskDraft)
+    if (none.kind === 'blackjack') {
+      expect(none.wins).toBe(1)
+      expect(none.decks).toBe(1)
+    }
+  })
+
   it('resolves a wheel draft to its wedges and a landing for every spin', () => {
     const spec = draftToSpec(newDraft('wheel'))
     expect(spec.kind).toBe('wheel')

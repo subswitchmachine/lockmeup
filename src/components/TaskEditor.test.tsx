@@ -101,6 +101,30 @@ describe('TaskEditor', () => {
     expect(screen.getByText(/1 in 125 to 1 in 1,000 per spin/)).toBeTruthy()
   })
 
+  it('shows the win rate and the hands to expect for blackjack', () => {
+    render(<TaskEditor initial={newDraft('blackjack')} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Blackjack' })).toBeTruthy()
+    expect(screen.getByText(/about 43% of hands are won\. Expect about 11 hands \(2 min\)/)).toBeTruthy()
+  })
+
+  it('expects many more hands of blackjack when a loss takes a win away', () => {
+    const onSave = vi.fn()
+    render(<TaskEditor initial={newDraft('blackjack')} onSave={onSave} onCancel={vi.fn()} />)
+    fireEvent.change(screen.getByDisplayValue('Costs nothing'), { target: { value: 'lose-win' } })
+    expect(screen.getByText(/Expect about 30 hands \(5 min\)/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({ kind: 'blackjack', onLoss: 'lose-win', minWins: 5 })
+  })
+
+  it('brings a blackjack target down to what a costly loss allows', () => {
+    const onSave = vi.fn()
+    const draft: TaskDraft = { ...newDraft('blackjack'), winsRandom: true, minWins: 40, maxWins: 300 }
+    render(<TaskEditor initial={draft} onSave={onSave} onCancel={vi.fn()} />)
+    fireEvent.change(screen.getByDisplayValue('Costs nothing'), { target: { value: 'lose-win' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({ minWins: 40, maxWins: 50 })
+  })
+
   it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
     const { container } = render(
       <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,

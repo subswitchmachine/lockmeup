@@ -24,6 +24,7 @@ describe('KIND_LABEL', () => {
       'steady',
       'slots',
       'wheel',
+      'blackjack',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -162,6 +163,20 @@ describe('summarize', () => {
       maxFaces: 8,
     }
     expect(summarize(draft)).toBe('1–3 jackpots · 5–8 faces')
+  })
+
+  it('summarises a blackjack draft by wins, decks and what a loss costs', () => {
+    expect(summarize(newDraft('blackjack'))).toBe('5 wins · 6 decks')
+    const draft: TaskDraft = {
+      ...newDraft('blackjack'),
+      winsRandom: true,
+      minWins: 1,
+      maxWins: 3,
+      decks: 1,
+      onLoss: 'lose-win',
+    }
+    expect(summarize(draft)).toBe('1–3 wins · 1 deck · a loss costs a win')
+    expect(summarize({ ...draft, maxWins: 1 })).toBe('1 win · 1 deck · a loss costs a win')
   })
 
   it('summarises a wheel draft by spins, wedges and options', () => {

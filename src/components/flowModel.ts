@@ -30,6 +30,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   steady: '✋ Steady hand',
   slots: '🎰 Slot machine',
   wheel: '🎡 Wheel of fortune',
+  blackjack: '♠ Blackjack',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -103,6 +104,14 @@ export function summarize(d: TaskDraft): string {
       ]
       if (d.blind) parts.push('blind')
       if (d.cap.enabled) parts.push(`max ${d.cap.amount} ${d.cap.unit}`)
+      return parts.join(' · ')
+    }
+    case 'blackjack': {
+      const parts = [
+        rng(d.minWins, d.maxWins, d.maxWins === 1 ? 'win' : 'wins'),
+        `${d.decks} ${d.decks === 1 ? 'deck' : 'decks'}`,
+      ]
+      if (d.onLoss === 'lose-win') parts.push('a loss costs a win')
       return parts.join(' · ')
     }
   }

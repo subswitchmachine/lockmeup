@@ -20,6 +20,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   steady: 'Steady hand',
   slots: 'Slot machine',
   wheel: 'Wheel of fortune',
+  blackjack: 'Blackjack',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -63,14 +64,27 @@ export function specSummary(spec: TaskSpec): string {
       const capped = wheelCapped(tally, spec.capMs) ? ' (capped)' : ''
       return `${historyText(spec.segments, spec.landed)} · ${wait} wait${capped}`
     }
+    case 'blackjack': {
+      const parts = [
+        `${spec.wins} ${spec.wins === 1 ? 'win' : 'wins'}`,
+        `${spec.decks} ${spec.decks === 1 ? 'deck' : 'decks'}`,
+      ]
+      if (spec.onLoss === 'lose-win') parts.push('a loss costs a win')
+      return parts.join(' · ')
+    }
   }
 }
 
+const counted = (n: number, one: string, many: string) =>
+  `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
 /**
- * The log's last column for a result: its error count, or for a slot machine
- * or wheel of fortune (which have no mistakes to make) the number of spins.
+ * The log's last column for a result: its error count, or for a task with no
+ * mistakes to make what it took instead: the spins of a slot machine or wheel
+ * of fortune, the hands of a game of blackjack.
  */
 export function resultTally(result: TaskResult): string {
+  if (result.hands !== undefined) return counted(result.hands, 'hand', 'hands')
   if (result.spins === undefined) return String(result.errors)
-  return `${result.spins.toLocaleString('en-US')} ${result.spins === 1 ? 'spin' : 'spins'}`
+  return counted(result.spins, 'spin', 'spins')
 }

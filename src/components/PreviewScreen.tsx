@@ -1,4 +1,5 @@
 import type { TaskSpec } from '../lib/tasks'
+import { BlackjackTask } from './BlackjackTask'
 import { trustedNow } from '../lib/trustedTime'
 import { useNow } from '../hooks/useNow'
 import { FocusTask } from './FocusTask'
@@ -213,6 +214,20 @@ function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
             now={now}
             timeVerified
             preview
+            nextLabel={nextLabel}
+            onComplete={onExit}
+          />
+        </div>
+      )
+    case 'blackjack':
+      return (
+        <div className="task-runner">
+          <BlackjackTask
+            imageIds={spec.imageIds}
+            wins={spec.wins}
+            decks={spec.decks}
+            onLoss={spec.onLoss}
+            hideTarget={false}
             nextLabel={nextLabel}
             onComplete={onExit}
           />
