@@ -142,6 +142,24 @@ describe('specSummary', () => {
     expect(specSummary({ ...spec, jackpots: 1 })).toBe('1 jackpot · 8 faces')
   })
 
+  it('renders a scratch card as wins, odds, marks and the coin', () => {
+    const spec: TaskSpec = {
+      kind: 'scratch',
+      imageIds: ['a'],
+      wins: 3,
+      random: false,
+      oneIn: 5,
+      marks: 2,
+      speed: 'none',
+      coin: 'large',
+    }
+    expect(specSummary(spec)).toBe('3 wins · 1 in 5 · 2 marks')
+    expect(specSummary({ ...spec, coin: 'medium' })).toBe('3 wins · 1 in 5 · 2 marks · medium coin')
+    expect(specSummary({ ...spec, wins: 1, marks: 1, speed: 'steady' })).toBe(
+      '1 win · 1 in 5 · 1 mark · steady coin',
+    )
+  })
+
   it('renders blackjack as wins, decks and what a loss costs', () => {
     const spec: TaskSpec = { kind: 'blackjack', imageIds: ['a'], wins: 3, random: false, decks: 6, onLoss: 'none' }
     expect(specSummary(spec)).toBe('3 wins · 6 decks')
@@ -181,6 +199,13 @@ describe('resultTally', () => {
       '1,243 spins',
     )
     expect(resultTally({ kind: 'slots', durationMs: 1000, errors: 0, spins: 1 })).toBe('1 spin')
+  })
+
+  it('is the ticket count for a scratch card', () => {
+    expect(resultTally({ kind: 'scratch', durationMs: 1000, errors: 0, tickets: 1240 })).toBe(
+      '1,240 tickets',
+    )
+    expect(resultTally({ kind: 'scratch', durationMs: 1000, errors: 0, tickets: 1 })).toBe('1 ticket')
   })
 
   it('is the hand count for blackjack', () => {

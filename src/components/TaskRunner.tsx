@@ -12,6 +12,7 @@ import { SequenceTask } from './SequenceTask'
 import { SteadyTask } from './SteadyTask'
 import { SlotsTask } from './SlotsTask'
 import { BlackjackTask } from './BlackjackTask'
+import { ScratchTask } from './ScratchTask'
 import { TimedWait } from './TimedWait'
 import { WheelTask } from './WheelTask'
 
@@ -49,7 +50,7 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
   // taken here is lost with the page. `elapsedMs` is that measure, if it has one.
   const finish = (
     errors: number,
-    tally: Pick<TaskResult, 'spins' | 'hands'> = {},
+    tally: Pick<TaskResult, 'spins' | 'hands' | 'tickets'> = {},
     elapsedMs?: number | null,
   ) => {
     onTaskComplete({
@@ -280,6 +281,25 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             nextLabel={nextLabel}
             // A lost hand is not a mistake; the log entry is the hands played.
             onComplete={(hands, elapsedMs) => finish(0, { hands }, elapsedMs)}
+          />
+        </div>
+      )
+    case 'scratch':
+      return (
+        <div className="task-runner">
+          <ScratchTask
+            key={key}
+            imageIds={current.imageIds}
+            wins={current.wins}
+            marks={current.marks}
+            oneIn={current.oneIn}
+            speed={current.speed}
+            coin={current.coin}
+            hideTarget={shouldHideTimer(current.random)}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
+            // A losing ticket is not a mistake; the log entry is the tickets scratched.
+            onComplete={(tickets, elapsedMs) => finish(0, { tickets }, elapsedMs)}
           />
         </div>
       )

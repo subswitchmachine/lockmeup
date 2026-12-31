@@ -31,6 +31,20 @@ import {
   describeBlackjack,
   lossMode,
 } from '../lib/blackjack'
+import {
+  SCRATCH_COINS,
+  SCRATCH_COIN_LABEL,
+  SCRATCH_MARK_OPTIONS,
+  SCRATCH_MAX_WINS,
+  SCRATCH_ONE_IN_OPTIONS,
+  SCRATCH_SPEEDS,
+  SCRATCH_SPEED_LABEL,
+  clampMarks,
+  clampOneIn,
+  describeScratch,
+  scratchCoin,
+  scratchSpeed,
+} from '../lib/scratch'
 import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
 import {
   WHEEL_MAX_SEGMENTS,
@@ -63,6 +77,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   slots: 'Slot machine',
   wheel: 'Wheel of fortune',
   blackjack: 'Blackjack',
+  scratch: 'Scratch card',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -79,6 +94,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   slots: 'Spin three wheels of images until three keys line up. Pure luck.',
   wheel: 'Spin a wheel a set number of times, then wait out the time it gives you.',
   blackjack: 'Play blackjack against the dealer until you have won enough hands.',
+  scratch: 'Scratch tickets to find their hidden marks until enough of them have won.',
 }
 
 interface TaskEditorProps {
@@ -748,6 +764,82 @@ function Fields({
             {describeBlackjack(draft)} Hit, stand or double: a double counts twice, win or lose,
             and a push counts for nothing. These are averages for sound play, so a run of bad cards
             or bad calls can take several times longer.
+          </p>
+        </>
+      )
+    }
+    case 'scratch': {
+      // A draft from a share code may carry values the fields don't offer.
+      const oneIn = clampOneIn(draft.oneIn)
+      const odds = SCRATCH_ONE_IN_OPTIONS.includes(oneIn)
+        ? SCRATCH_ONE_IN_OPTIONS
+        : [...SCRATCH_ONE_IN_OPTIONS, oneIn].sort((a, b) => a - b)
+      const marks = clampMarks(draft.marks)
+      return (
+        <>
+          <CountField
+            label="Winning tickets needed"
+            limit={SCRATCH_MAX_WINS}
+            random={draft.winsRandom}
+            min={draft.minWins}
+            max={draft.maxWins}
+            setRandom={(r) =>
+              onChange({ ...draft, winsRandom: r, maxWins: r ? draft.maxWins : draft.minWins })
+            }
+            setSingle={(v) => onChange({ ...draft, minWins: v, maxWins: v })}
+            setMin={(v) => onChange({ ...draft, minWins: v, maxWins: Math.max(v, draft.maxWins) })}
+            setMax={(v) => onChange({ ...draft, minWins: Math.min(v, draft.minWins), maxWins: v })}
+          />
+          <Row label="A ticket wins">
+            <select
+              value={oneIn}
+              onChange={(e) => onChange({ ...draft, oneIn: clampOneIn(Number(e.target.value)) })}
+            >
+              {odds.map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? 'Every time' : `1 time in ${n}`}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="Marks on a ticket">
+            <OptionSelect
+              options={SCRATCH_MARK_OPTIONS}
+              value={marks}
+              onChange={(v) => onChange({ ...draft, marks: v })}
+            />
+          </Row>
+          <Row label="Coin size">
+            <select
+              value={scratchCoin(draft.coin)}
+              onChange={(e) => onChange({ ...draft, coin: scratchCoin(e.target.value) })}
+            >
+              {SCRATCH_COINS.map((c) => (
+                <option key={c} value={c}>
+                  {SCRATCH_COIN_LABEL[c]}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="Scratching speed">
+            <select
+              value={scratchSpeed(draft.speed)}
+              onChange={(e) => onChange({ ...draft, speed: scratchSpeed(e.target.value) })}
+            >
+              {SCRATCH_SPEEDS.map((s) => (
+                <option key={s} value={s}>
+                  {SCRATCH_SPEED_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <p className="modal-note">
+            {describeScratch(draft)}{' '}
+            {marks === 1
+              ? 'Every ticket hides one mark somewhere under its coating: a key on a winning ticket, a cross on a losing one.'
+              : `Every ticket hides ${marks} marks under its coating. On a winning ticket all are keys; on a losing ticket one is a cross. A ticket is settled when the cross turns up or every key is found.`}{' '}
+            {scratchSpeed(draft.speed) !== 'none' &&
+              'With a speed limit the coin moves at its own pace, however fast the finger does.'}
           </p>
         </>
       )

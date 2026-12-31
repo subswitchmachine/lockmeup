@@ -8,6 +8,17 @@ import {
 } from './blackjack'
 import { pickDistinctImages, pickRandomImage } from './puzzleImages'
 import { pick, randInt, shuffle } from './random'
+import {
+  SCRATCH_DEFAULT_ONE_IN,
+  SCRATCH_IMAGES,
+  clampMarks,
+  clampOneIn,
+  clampScratchWins,
+  scratchCoin,
+  scratchSpeed,
+  type ScratchCoin,
+  type ScratchSpeed,
+} from './scratch'
 import { clampFaces } from './slots'
 import { UNIT_MS, UNIT_SHORT, type DurationUnit } from './time'
 import {
@@ -40,6 +51,8 @@ export interface TaskResult {
   spins?: number
   /** Blackjack: hands played. Absent for other tasks. */
   hands?: number
+  /** Scratch card: tickets scratched. Absent for other tasks. */
+  tickets?: number
   /**
    * Position of the task in the series. Absent on results recorded by older
    * versions, which are taken to be in order from the first task.
@@ -211,6 +224,23 @@ export type TaskSpec =
       /** What a lost hand costs. */
       onLoss: BlackjackLoss
     }
+  | {
+      kind: 'scratch'
+      /** The images under the coating; tickets take them in turn. */
+      imageIds: string[]
+      /** Winning tickets needed to finish. */
+      wins: number
+      /** Whether `wins` was drawn from a range (drives hide-random). */
+      random: boolean
+      /** A ticket wins one time in this many. */
+      oneIn: number
+      /** Marks hidden on every ticket. */
+      marks: number
+      /** How fast the coin may travel. */
+      speed: ScratchSpeed
+      /** How big the coin is. */
+      coin: ScratchCoin
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -361,6 +391,16 @@ export type TaskDraft =
       decks: number
       onLoss: BlackjackLoss
     }
+  | {
+      kind: 'scratch'
+      winsRandom: boolean
+      minWins: number
+      maxWins: number
+      oneIn: number
+      marks: number
+      speed: ScratchSpeed
+      coin: ScratchCoin
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -492,6 +532,17 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         maxWins: 5,
         decks: BJ_DEFAULT_DECKS,
         onLoss: 'none',
+      }
+    case 'scratch':
+      return {
+        kind,
+        winsRandom: false,
+        minWins: 3,
+        maxWins: 3,
+        oneIn: SCRATCH_DEFAULT_ONE_IN,
+        marks: 1,
+        speed: 'none',
+        coin: 'large',
       }
   }
 }
@@ -831,6 +882,18 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         onLoss,
       }
     }
+    case 'scratch':
+      // Clamped here because a draft can arrive through a share code.
+      return {
+        kind: 'scratch',
+        imageIds: pickDistinctImages(SCRATCH_IMAGES, pools),
+        wins: clampScratchWins(randInt(draft.minWins, draft.maxWins)),
+        random: draft.minWins !== draft.maxWins,
+        oneIn: clampOneIn(draft.oneIn),
+        marks: clampMarks(draft.marks),
+        speed: scratchSpeed(draft.speed),
+        coin: scratchCoin(draft.coin),
+      }
   }
 }
 

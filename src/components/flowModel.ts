@@ -7,6 +7,7 @@ import {
   type HideMode,
   type TaskDraft,
 } from '../lib/tasks'
+import { scratchSummary } from '../lib/scratch'
 import { wedgeCount } from '../lib/wheel'
 
 /**
@@ -31,6 +32,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   slots: '🎰 Slot machine',
   wheel: '🎡 Wheel of fortune',
   blackjack: '♠ Blackjack',
+  scratch: '🎫 Scratch card',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -114,6 +116,8 @@ export function summarize(d: TaskDraft): string {
       if (d.onLoss === 'lose-win') parts.push('a loss costs a win')
       return parts.join(' · ')
     }
+    case 'scratch':
+      return scratchSummary(rng(d.minWins, d.maxWins, d.maxWins === 1 ? 'win' : 'wins'), d)
   }
 }
 

@@ -47,6 +47,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/slots.ts` | Slot machine odds, spin results and wheel geometry |
 | `src/lib/wheel.ts` | Wheel of fortune: building a wheel, drawing spins, totals, geometry, the editor's estimate |
 | `src/lib/blackjack.ts` | Blackjack: cards, hand values, playing a hand out of a shoe, what a hand is worth, the editor's estimate |
+| `src/lib/scratch.ts` | Scratch card: drawing a ticket, the grid that records what is scratched off, finding marks, the coin's speed limit, the editor's estimate |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
 | `src/components/TaskRunner.tsx` | Renders the current live task from a `TaskSpec` |
@@ -109,7 +110,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel, blackjack) reports its own elapsed time to
+across a reload (the wait, the wheel, blackjack, the scratch card) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -170,6 +171,20 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - The editor's estimate plays basic strategy over 40,000 hands with a seeded generator for the odds of a hand (`handOdds`, kept per shoe size), then solves for the hands needed (`expectedHands`)
 - Hands played go in the session log through the optional `TaskResult.hands`. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
 
+### Scratch card
+
+`ScratchTask` is a run of scratch tickets until a set number have won. The maths lives in `src/lib/scratch.ts`:
+- A ticket is a pool image under a coating, with marks hidden at random spots. Every ticket hides the same number of marks (1–5). On a winning ticket they are all keys; **a losing ticket has exactly one cross**. It is lost when the cross is found, and won once every mark is found on a ticket with no cross. So a ticket can't be read off its first scratch: the mark that decides it may be anywhere
+- The key and the cross sit on the same gold disc and differ only in the glyph, so a sliver seen through a scratch doesn't tell them apart by colour. A mark counts as found once 75% of it is uncovered (`MARK_FOUND`). A mark is small (`MARK_R`, under 4% of the ticket's width across) and must stay smaller than the smallest coin
+- The coin comes in three sizes (`SCRATCH_COIN`: large, medium, small), set per task. `scratchCoin()` reads anything unknown as large, the biggest. The ticket passes the coin's and the mark's widths to the stylesheet as `--scratch-coin` and `--scratch-mark`
+- **The coating is a grid of cells** (120 × 168, `newGrid`), a cell cleared or not, held in a ref. The canvas is drawn from the grid and never read back; marks are found by it; it is what gets saved (`packGrid`). Lengths in the maths are in ticket widths, so the ticket's size on screen never matters
+- **Save, then show.** A ticket (where its marks are, which is the cross) is drawn and saved before it is in the page at all, the first one included. The progress saved is `{ won, tickets, ticket, grid }`, where `won` and `tickets` leave out the ticket on the table: its result is worked out from the ticket and the grid each time, so it can't be counted twice. The grid is saved at the end of each stroke and the moment a ticket settles
+- A lost ticket's image goes blurry as its coating lifts (in the stylesheet, off the ticket's `loss` class; the marks stay sharp). A won ticket is told in two beats, like a natural at blackjack: the ticket holds with its coating off and its keys lit (`SCRATCH_WIN_MS`), then its image comes up large over the whole task under a "Winner!" heading (`SCRATCH_SHOWCASE_MS`). Neither can be skipped, and the next ticket waits for them. A win restored after a reload is left as it stood
+- The speed limit (`SCRATCH_SPEED`, in ticket widths a second) gives the coin a place of its own: it is set down at the first touch, then travels toward the pointer no faster than the limit, scratching as it goes, and stays put between strokes. Don't let it jump to a new touch: tapping around the ticket would then beat the limit. Only one pointer scratches at a time
+- A draft arrives through share codes, so `draftToSpec` clamps the wins, the odds (`oneIn`, 1–50) and the marks, `scratchSpeed()` reads an unknown speed as no limit, and `scratchCoin()` an unknown size as large
+- Tickets take the spec's images in turn (up to 40, picked at lock time) and go round again
+- Tickets scratched go in the session log through the optional `TaskResult.tickets`. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -190,7 +205,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 

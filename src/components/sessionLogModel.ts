@@ -1,3 +1,4 @@
+import { scratchSummary } from '../lib/scratch'
 import type { TaskResult, TaskSpec } from '../lib/tasks'
 import { formatRemaining, formatShort } from '../lib/time'
 import { historyText, tallySpins, wheelCapped, wheelWaitMs } from '../lib/wheel'
@@ -21,6 +22,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   slots: 'Slot machine',
   wheel: 'Wheel of fortune',
   blackjack: 'Blackjack',
+  scratch: 'Scratch card',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -72,6 +74,8 @@ export function specSummary(spec: TaskSpec): string {
       if (spec.onLoss === 'lose-win') parts.push('a loss costs a win')
       return parts.join(' · ')
     }
+    case 'scratch':
+      return scratchSummary(`${spec.wins} ${spec.wins === 1 ? 'win' : 'wins'}`, spec)
   }
 }
 
@@ -81,10 +85,11 @@ const counted = (n: number, one: string, many: string) =>
 /**
  * The log's last column for a result: its error count, or for a task with no
  * mistakes to make what it took instead: the spins of a slot machine or wheel
- * of fortune, the hands of a game of blackjack.
+ * of fortune, the hands of a game of blackjack, the tickets of a scratch card.
  */
 export function resultTally(result: TaskResult): string {
   if (result.hands !== undefined) return counted(result.hands, 'hand', 'hands')
+  if (result.tickets !== undefined) return counted(result.tickets, 'ticket', 'tickets')
   if (result.spins === undefined) return String(result.errors)
   return counted(result.spins, 'spin', 'spins')
 }

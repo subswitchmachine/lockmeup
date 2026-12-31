@@ -436,6 +436,62 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a scratch card draft to its wins, its settings and a run of images', () => {
+    const spec = draftToSpec(newDraft('scratch'))
+    expect(spec.kind).toBe('scratch')
+    if (spec.kind === 'scratch') {
+      expect(spec.wins).toBe(3)
+      expect(spec.random).toBe(false)
+      expect(spec.oneIn).toBe(3)
+      expect(spec.marks).toBe(1)
+      expect(spec.speed).toBe('none')
+      expect(spec.coin).toBe('large')
+      expect(spec.imageIds.length).toBeGreaterThan(0)
+      expect(spec.imageIds.length).toBeLessThanOrEqual(40)
+      expect(new Set(spec.imageIds).size).toBe(spec.imageIds.length)
+    }
+  })
+
+  it('draws scratch card wins from their range, and marks them random', () => {
+    const draft: TaskDraft = { ...newDraft('scratch'), winsRandom: true, minWins: 2, maxWins: 4 }
+    for (let i = 0; i < 30; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'scratch') {
+        expect(spec.wins).toBeGreaterThanOrEqual(2)
+        expect(spec.wins).toBeLessThanOrEqual(4)
+        expect(spec.random).toBe(true)
+      }
+    }
+  })
+
+  it('clamps scratch card values a share code could carry', () => {
+    const wild = {
+      ...newDraft('scratch'),
+      minWins: 9999,
+      maxWins: 9999,
+      oneIn: 1e6,
+      marks: 40,
+      speed: 'warp',
+      coin: 'huge',
+    } as unknown as TaskDraft
+    const spec = draftToSpec(wild)
+    if (spec.kind === 'scratch') {
+      expect(spec.wins).toBe(100)
+      expect(spec.oneIn).toBe(50)
+      expect(spec.marks).toBe(5)
+      expect(spec.speed).toBe('none')
+      expect(spec.coin).toBe('large')
+    }
+    const small = draftToSpec({ ...newDraft('scratch'), coin: 'small' } as TaskDraft)
+    if (small.kind === 'scratch') expect(small.coin).toBe('small')
+    const none = draftToSpec({ ...newDraft('scratch'), minWins: 0, maxWins: 0, oneIn: 0, marks: 0 } as TaskDraft)
+    if (none.kind === 'scratch') {
+      expect(none.wins).toBe(1)
+      expect(none.oneIn).toBe(1)
+      expect(none.marks).toBe(1)
+    }
+  })
+
   it('resolves a wheel draft to its wedges and a landing for every spin', () => {
     const spec = draftToSpec(newDraft('wheel'))
     expect(spec.kind).toBe('wheel')

@@ -125,6 +125,42 @@ describe('TaskEditor', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ minWins: 40, maxWins: 50 })
   })
 
+  it('shows the odds and the tickets to expect for a scratch card', () => {
+    render(<TaskEditor initial={newDraft('scratch')} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Scratch card' })).toBeTruthy()
+    expect(screen.getByText(/1 ticket in 3 wins\. Expect about 9 tickets \(71 sec\)/)).toBeTruthy()
+    expect(screen.getByText(/a key on a winning ticket, a cross on a losing one/)).toBeTruthy()
+  })
+
+  it('saves a scratch card’s odds, marks, coin size and coin speed', () => {
+    const onSave = vi.fn()
+    render(<TaskEditor initial={newDraft('scratch')} onSave={onSave} onCancel={vi.fn()} />)
+    fireEvent.change(screen.getByDisplayValue('1 time in 3'), { target: { value: '10' } })
+    fireEvent.change(screen.getByDisplayValue('1'), { target: { value: '3' } })
+    fireEvent.change(screen.getByDisplayValue('No limit'), { target: { value: 'slow' } })
+    const before = screen.getByText(/1 ticket in 10 wins/).textContent
+    fireEvent.change(screen.getByDisplayValue('Large'), { target: { value: 'small' } })
+    // A smaller coin has further to travel: the estimate moves with it.
+    expect(screen.getByText(/1 ticket in 10 wins/).textContent).not.toBe(before)
+    expect(screen.getByText(/1 ticket in 10 wins\. Expect about 30 tickets/)).toBeTruthy()
+    expect(screen.getByText(/On a winning ticket all are keys; on a losing ticket one is a cross/)).toBeTruthy()
+    expect(screen.getByText(/the coin moves at its own pace/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      kind: 'scratch',
+      oneIn: 10,
+      marks: 3,
+      speed: 'slow',
+      coin: 'small',
+    })
+  })
+
+  it('offers odds a share code brought in, though the list does not have them', () => {
+    const draft = { ...newDraft('scratch'), oneIn: 7 } as TaskDraft
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByDisplayValue('1 time in 7')).toBeTruthy()
+  })
+
   it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
     const { container } = render(
       <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,

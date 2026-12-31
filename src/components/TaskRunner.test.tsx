@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LockMeta } from '../hooks/useLockbox'
+import { newGrid, packGrid, stamp } from '../lib/scratch'
 import { loadTaskProgress, saveTaskProgress } from '../lib/taskProgressStore'
 import type { TaskSpec } from '../lib/tasks'
 import { TaskRunner } from './TaskRunner'
@@ -259,6 +260,62 @@ describe('TaskRunner', () => {
       durationMs: expect.any(Number),
       errors: 0,
       hands: 9,
+    })
+  })
+
+  const scratch: TaskSpec = {
+    kind: 'scratch',
+    imageIds: ['a', 'b'],
+    wins: 4,
+    random: true,
+    oneIn: 3,
+    marks: 2,
+    speed: 'none',
+    coin: 'large',
+  }
+
+  it('renders a scratch card with its win target, hidden when it was random', () => {
+    render(<TaskRunner meta={lock([scratch])} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Next ticket' })).toBeTruthy()
+    expect(screen.getByText('Wins 0 / 4')).toBeTruthy()
+    cleanup()
+    const hidden: LockMeta = { ...lock([scratch]), options: { ...baseOptions, hideMode: 'hide-random' } }
+    render(<TaskRunner meta={hidden} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Wins 0')).toBeTruthy()
+  })
+
+  it('gives a scratch card the coin size it was locked with', () => {
+    const coinWidth = () =>
+      document.querySelector<HTMLElement>('.scratch-ticket')!.style.getPropertyValue('--scratch-coin')
+    render(<TaskRunner meta={lock([scratch])} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(coinWidth()).toBe('14%')
+    cleanup()
+    render(
+      <TaskRunner meta={lock([{ ...scratch, coin: 'small' }])} now={0} timeVerified onTaskComplete={vi.fn()} />,
+    )
+    expect(coinWidth()).toBe('5%')
+  })
+
+  it('logs the tickets a scratch card took', async () => {
+    const onTaskComplete = vi.fn()
+    // A saved game with the last winning ticket already scratched.
+    const grid = newGrid()
+    stamp(grid, 0.5, 0.7)
+    vi.mocked(loadTaskProgress).mockResolvedValue({
+      won: 3,
+      tickets: 11,
+      ticket: { marks: [{ x: 0.5, y: 0.7 }], bad: -1 },
+      grid: packGrid(grid),
+    })
+    render(<TaskRunner meta={lock([scratch])} now={0} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    expect(loadTaskProgress).toHaveBeenCalledWith('0:0')
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'scratch',
+      durationMs: expect.any(Number),
+      errors: 0,
+      tickets: 12,
     })
   })
 

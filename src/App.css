@@ -1628,14 +1628,17 @@
 }
 
 /* A natural, on the slot machine's showcase: its name, then the two images
-   side by side, each over the index of the card it was on. */
-.bj-showcase {
+   side by side, each over the index of the card it was on. A winning scratch
+   ticket uses the same heading over its one image. */
+.bj-showcase,
+.scratch-showcase {
   gap: 8px;
   /* Nearly solid: the table behind would otherwise show between the images. */
   background: color-mix(in srgb, var(--bg) 97%, transparent);
 }
 
-.bj-showcase-title {
+.bj-showcase-title,
+.scratch-showcase-title {
   flex: none;
   font-size: clamp(24px, 9cqw, 40px);
   font-weight: 800;
@@ -1731,6 +1734,226 @@
   }
   to {
     transform: none;
+  }
+}
+
+/* ---- Scratch card task ---- */
+.scratch {
+  position: relative;
+  align-self: stretch;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  container-type: size;
+}
+
+.scratch-body {
+  /* The ticket is as wide as fits: across the stage, and (5:7) in the height
+     left by the header and the button. */
+  --scratch-width: max(140px, min(100cqw, calc((100cqh - 96px) * 5 / 7), 560px));
+  width: var(--scratch-width);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scratch-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 22px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.scratch-status.win {
+  color: var(--pass);
+  font-weight: 700;
+}
+
+.scratch-status.loss {
+  color: var(--fail);
+  font-weight: 600;
+}
+
+.scratch-score {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.scratch-count {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.scratch-ticket {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.scratch-ticket.win {
+  border-color: var(--pass);
+  box-shadow: 0 0 22px 3px color-mix(in srgb, var(--pass) 45%, transparent);
+}
+
+.scratch-ticket.loss {
+  border-color: color-mix(in srgb, var(--fail) 60%, var(--border));
+}
+
+.scratch-ticket img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  pointer-events: none;
+  user-select: none;
+  transition: filter 0.3s ease, transform 0.3s ease;
+}
+
+/* A lost ticket's image goes blurry: the coating lifts off a picture that
+   can no longer be made out. The blur grows with the ticket, and the image is
+   drawn a little large so its blurred edge stays off the ticket. The marks
+   are not part of the image and stay sharp. */
+.scratch-ticket.loss img {
+  filter: blur(calc(var(--scratch-width, 340px) * 0.05));
+  transform: scale(1.12);
+}
+
+/* A hidden mark. The key and the cross sit on the same disc, so a sliver of
+   one seen through a scratch doesn't give it away by its colour. */
+.scratch-mark {
+  position: absolute;
+  width: var(--scratch-mark, 3.75%);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  padding: calc(var(--scratch-mark, 3.75%) * 0.16);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffe596, #f0b429);
+  color: #5b3a00;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.scratch-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scratch-mark.found {
+  box-shadow:
+    0 0 0 3px var(--pass),
+    0 0 14px 2px color-mix(in srgb, var(--pass) 60%, transparent);
+  animation: scratch-found 0.45s ease-out;
+}
+
+.scratch-mark.bad {
+  background: linear-gradient(145deg, #ffb3a8, #e5484d);
+  color: #4a0a0c;
+}
+
+.scratch-mark.found.bad {
+  box-shadow:
+    0 0 0 3px var(--fail),
+    0 0 14px 2px color-mix(in srgb, var(--fail) 60%, transparent);
+}
+
+.scratch-coating {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  /* Scratching is a drag: it must not scroll or zoom the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Once the ticket is settled the rest of the coating lifts off. */
+.scratch-coating.gone {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+
+/* On a lost ticket it waits for the blur, so nothing sharp shows through. */
+.scratch-ticket.loss .scratch-coating.gone {
+  transition-delay: 0.3s;
+}
+
+/* The coin, when its speed is limited: it shows where the scratching is,
+   which is not always where the pointer is. Placed by the task as it moves. */
+.scratch-coin {
+  position: absolute;
+  display: none;
+  width: var(--scratch-coin, 14%);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.scratch-coating.gone + .scratch-coin {
+  visibility: hidden;
+}
+
+.scratch-controls {
+  display: flex;
+  justify-content: center;
+}
+
+.scratch-btn {
+  flex: 0 1 180px;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.scratch-btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@keyframes scratch-found {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  40% {
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
   }
 }
 
