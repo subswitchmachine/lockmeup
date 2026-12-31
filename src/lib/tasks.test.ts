@@ -492,6 +492,68 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a minesweeper draft to its boards, its layout and a run of images', () => {
+    const spec = draftToSpec(newDraft('mines'))
+    expect(spec.kind).toBe('mines')
+    if (spec.kind === 'mines') {
+      expect(spec.boards).toBe(1)
+      expect(spec.random).toBe(false)
+      expect(spec.cols).toBe(10)
+      expect(spec.rows).toBe(14)
+      expect(spec.mines).toBe(22)
+      expect(spec.lives).toBe(0)
+      expect(spec.imageIds.length).toBeGreaterThan(0)
+      expect(spec.imageIds.length).toBeLessThanOrEqual(20)
+      expect(new Set(spec.imageIds).size).toBe(spec.imageIds.length)
+    }
+  })
+
+  it('draws minesweeper boards from their range, and marks them random', () => {
+    const draft: TaskDraft = { ...newDraft('mines'), boardsRandom: true, minBoards: 2, maxBoards: 4 }
+    for (let i = 0; i < 30; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'mines') {
+        expect(spec.boards).toBeGreaterThanOrEqual(2)
+        expect(spec.boards).toBeLessThanOrEqual(4)
+        expect(spec.random).toBe(true)
+      }
+    }
+  })
+
+  it('carries a minesweeper draft’s size, mines and lives into the spec', () => {
+    const spec = draftToSpec({ ...newDraft('mines'), size: 'large', density: 'few', lives: 2 } as TaskDraft)
+    if (spec.kind === 'mines') {
+      expect(spec.cols).toBe(12)
+      expect(spec.rows).toBe(17)
+      expect(spec.mines).toBe(24)
+      expect(spec.lives).toBe(2)
+    }
+  })
+
+  it('clamps minesweeper values a share code could carry', () => {
+    const wild = {
+      ...newDraft('mines'),
+      minBoards: 9999,
+      maxBoards: 9999,
+      size: 'planet',
+      density: 'all',
+      lives: 40,
+    } as unknown as TaskDraft
+    const spec = draftToSpec(wild)
+    if (spec.kind === 'mines') {
+      expect(spec.boards).toBe(50)
+      expect(spec.cols).toBe(10)
+      expect(spec.rows).toBe(14)
+      expect(spec.mines).toBe(22)
+      expect(spec.lives).toBe(3)
+    }
+    const none = draftToSpec({ ...newDraft('mines'), minBoards: 0, maxBoards: 0, lives: -5 } as TaskDraft)
+    if (none.kind === 'mines') {
+      expect(none.boards).toBe(1)
+      expect(none.lives).toBe(0)
+    }
+  })
+
   it('resolves a wheel draft to its wedges and a landing for every spin', () => {
     const spec = draftToSpec(newDraft('wheel'))
     expect(spec.kind).toBe('wheel')

@@ -45,6 +45,19 @@ import {
   scratchCoin,
   scratchSpeed,
 } from '../lib/scratch'
+import {
+  MINES_DENSITIES,
+  MINES_DENSITY_LABEL,
+  MINES_LIFE_OPTIONS,
+  MINES_MAX_BOARDS,
+  MINES_SIZES,
+  MINES_SIZE_LABEL,
+  clampLives,
+  describeMines,
+  minesDensity,
+  minesLayout,
+  minesSize,
+} from '../lib/mines'
 import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
 import {
   WHEEL_MAX_SEGMENTS,
@@ -78,6 +91,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   wheel: 'Wheel of fortune',
   blackjack: 'Blackjack',
   scratch: 'Scratch card',
+  mines: 'Minesweeper',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -95,6 +109,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   wheel: 'Spin a wheel a set number of times, then wait out the time it gives you.',
   blackjack: 'Play blackjack against the dealer until you have won enough hands.',
   scratch: 'Scratch tickets to find their hidden marks until enough of them have won.',
+  mines: 'Open every square that hides no mine, using the numbers to work out where the mines are.',
 }
 
 interface TaskEditorProps {
@@ -840,6 +855,73 @@ function Fields({
               : `Every ticket hides ${marks} marks under its coating. On a winning ticket all are keys; on a losing ticket one is a cross. A ticket is settled when the cross turns up or every key is found.`}{' '}
             {scratchSpeed(draft.speed) !== 'none' &&
               'With a speed limit the coin moves at its own pace, however fast the finger does.'}
+          </p>
+        </>
+      )
+    }
+    case 'mines': {
+      // A draft from a share code may carry values the fields don't offer.
+      const size = minesSize(draft.size)
+      const density = minesDensity(draft.density)
+      const lives = clampLives(draft.lives)
+      const layout = minesLayout(size, density)
+      return (
+        <>
+          <CountField
+            label="Boards to clear"
+            limit={MINES_MAX_BOARDS}
+            random={draft.boardsRandom}
+            min={draft.minBoards}
+            max={draft.maxBoards}
+            setRandom={(r) =>
+              onChange({ ...draft, boardsRandom: r, maxBoards: r ? draft.maxBoards : draft.minBoards })
+            }
+            setSingle={(v) => onChange({ ...draft, minBoards: v, maxBoards: v })}
+            setMin={(v) =>
+              onChange({ ...draft, minBoards: v, maxBoards: Math.max(v, draft.maxBoards) })
+            }
+            setMax={(v) =>
+              onChange({ ...draft, minBoards: Math.min(v, draft.minBoards), maxBoards: v })
+            }
+          />
+          <Row label="Board size">
+            <select
+              value={size}
+              onChange={(e) => onChange({ ...draft, size: minesSize(e.target.value) })}
+            >
+              {MINES_SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {MINES_SIZE_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="Mines">
+            <select
+              value={density}
+              onChange={(e) => onChange({ ...draft, density: minesDensity(e.target.value) })}
+            >
+              {MINES_DENSITIES.map((d) => (
+                <option key={d} value={d}>
+                  {MINES_DENSITY_LABEL[d]} ({minesLayout(size, d).mines})
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="Mines a board survives">
+            <OptionSelect
+              options={MINES_LIFE_OPTIONS}
+              value={lives}
+              onChange={(v) => onChange({ ...draft, lives: v })}
+            />
+          </Row>
+          <p className="modal-note">
+            {describeMines(draft)} A board has {layout.mines} mines among{' '}
+            {layout.cols * layout.rows} squares and starts with an area already open.{' '}
+            {lives === 0
+              ? 'The first mine hit loses the board, and a new one is dealt.'
+              : `A board is lost at mine number ${lives + 1}, and a new one is dealt.`}{' '}
+            Some boards can't be finished without a guess, so even careful play loses a few.
           </p>
         </>
       )

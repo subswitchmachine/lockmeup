@@ -26,6 +26,11 @@ export const PATCH_NOTES: PatchNote[] = [
     date: '31 December 2026',
     changes: [
       {
+        title: 'New task: Minesweeper',
+        detail:
+          'Clear boards of hidden mines until a set number of them are done; the number can be a random range. An image from your pools lies under each board and shows through the squares you open. An open square shows how many of the squares round it are mined. Tap a square to open it, and flag one with the Flag button or a right click. Tapping a number opens the squares round it once that many are flagged. Hitting a mine loses the board and a new one is dealt, though you can set a board to survive up to three mines. You choose the size of the board and how many mines it has, and the task editor shows how many boards to expect. Every board starts with an area already open, and a board is fixed before you see it, so reloading the page brings back the same board as you left it.',
+      },
+      {
         title: 'New task: Scratch card',
         detail:
           'Scratch the coating off tickets until a set number of them have won; the number can be a random range. Every ticket has an image from your pools underneath, and hides one or more marks at random spots. On a winning ticket every mark is a key; a losing ticket has one cross. A ticket is settled when the cross turns up or every key has been found, so you cannot tell a ticket by its first scratch. The image of a winning ticket is then shown large; the image of a losing ticket goes blurry. You choose how often a ticket wins, how many marks it hides and how big the coin is, and can limit how fast the coin moves. The task editor shows how many tickets to expect. A ticket is fixed before you see it, so reloading the page brings back the same ticket with what you had scratched off.',

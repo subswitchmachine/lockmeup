@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LockMeta } from '../hooks/useLockbox'
+import { dig, firstPlay, type MinesBoard } from '../lib/mines'
 import { newGrid, packGrid, stamp } from '../lib/scratch'
 import { loadTaskProgress, saveTaskProgress } from '../lib/taskProgressStore'
 import type { TaskSpec } from '../lib/tasks'
@@ -316,6 +317,48 @@ describe('TaskRunner', () => {
       durationMs: expect.any(Number),
       errors: 0,
       tickets: 12,
+    })
+  })
+
+  const mines: TaskSpec = {
+    kind: 'mines',
+    imageIds: ['a', 'b'],
+    boards: 3,
+    random: true,
+    cols: 8,
+    rows: 11,
+    mines: 14,
+    lives: 1,
+  }
+
+  it('renders minesweeper with its board and target, hidden when it was random', async () => {
+    render(<TaskRunner meta={lock([mines])} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    await settle()
+    expect(document.querySelectorAll('.mines-cell')).toHaveLength(88)
+    expect(screen.getByText('Boards 0 / 3')).toBeTruthy()
+    expect(screen.getByText('14 mines left')).toBeTruthy()
+    expect(screen.getByText(/This board survives 1 mine/)).toBeTruthy()
+    cleanup()
+    const hidden: LockMeta = { ...lock([mines]), options: { ...baseOptions, hideMode: 'hide-random' } }
+    render(<TaskRunner meta={hidden} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    await settle()
+    expect(screen.getByText('Boards 0')).toBeTruthy()
+  })
+
+  it('logs the mines a game of minesweeper hit', async () => {
+    const onTaskComplete = vi.fn()
+    // A saved game with the last board already cleared, after one mine on it.
+    const board: MinesBoard = { cols: 5, rows: 5, mines: [3, 8, 13, 18], start: 5 }
+    const play = [3, 23, 4, 9, 14, 19, 24].reduce((p, c) => dig(board, p, c), firstPlay(board))
+    vi.mocked(loadTaskProgress).mockResolvedValue({ won: 2, played: 5, errors: 4, board, play })
+    render(<TaskRunner meta={lock([mines])} now={0} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    expect(loadTaskProgress).toHaveBeenCalledWith('0:0')
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'mines',
+      durationMs: expect.any(Number),
+      errors: 5,
     })
   })
 

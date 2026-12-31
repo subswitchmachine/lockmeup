@@ -1,3 +1,4 @@
+import { minesSummary } from '../lib/mines'
 import { scratchSummary } from '../lib/scratch'
 import type { TaskResult, TaskSpec } from '../lib/tasks'
 import { formatRemaining, formatShort } from '../lib/time'
@@ -23,6 +24,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   wheel: 'Wheel of fortune',
   blackjack: 'Blackjack',
   scratch: 'Scratch card',
+  mines: 'Minesweeper',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -76,6 +78,8 @@ export function specSummary(spec: TaskSpec): string {
     }
     case 'scratch':
       return scratchSummary(`${spec.wins} ${spec.wins === 1 ? 'win' : 'wins'}`, spec)
+    case 'mines':
+      return minesSummary(`${spec.boards} ${spec.boards === 1 ? 'board' : 'boards'}`, spec)
   }
 }
 

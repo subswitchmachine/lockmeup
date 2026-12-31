@@ -13,6 +13,7 @@ import { SteadyTask } from './SteadyTask'
 import { SlotsTask } from './SlotsTask'
 import { BlackjackTask } from './BlackjackTask'
 import { ScratchTask } from './ScratchTask'
+import { MinesTask } from './MinesTask'
 import { TimedWait } from './TimedWait'
 import { WheelTask } from './WheelTask'
 
@@ -300,6 +301,25 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             nextLabel={nextLabel}
             // A losing ticket is not a mistake; the log entry is the tickets scratched.
             onComplete={(tickets, elapsedMs) => finish(0, { tickets }, elapsedMs)}
+          />
+        </div>
+      )
+    case 'mines':
+      return (
+        <div className="task-runner">
+          <MinesTask
+            key={key}
+            imageIds={current.imageIds}
+            boards={current.boards}
+            cols={current.cols}
+            rows={current.rows}
+            mines={current.mines}
+            lives={current.lives}
+            hideTarget={shouldHideTimer(current.random)}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
+            // The errors are the mines hit, over every board.
+            onComplete={(errors, elapsedMs) => finish(errors, {}, elapsedMs)}
           />
         </div>
       )

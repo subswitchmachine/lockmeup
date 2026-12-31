@@ -26,6 +26,7 @@ describe('KIND_LABEL', () => {
       'wheel',
       'blackjack',
       'scratch',
+      'mines',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -181,6 +182,20 @@ describe('summarize', () => {
     expect(summarize({ ...draft, coin: 'small' })).toBe(
       '1–3 wins · every ticket wins · 4 marks · small, slow coin',
     )
+  })
+
+  it('summarises a minesweeper draft by boards, size, mines and the hits survived', () => {
+    expect(summarize(newDraft('mines'))).toBe('1 board · 10×14 · 22 mines')
+    const draft: TaskDraft = {
+      ...newDraft('mines'),
+      boardsRandom: true,
+      minBoards: 1,
+      maxBoards: 3,
+      size: 'small',
+      density: 'many',
+      lives: 2,
+    }
+    expect(summarize(draft)).toBe('1–3 boards · 8×11 · 18 mines · survives 2 hits')
   })
 
   it('summarises a blackjack draft by wins, decks and what a loss costs', () => {

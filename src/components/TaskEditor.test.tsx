@@ -161,6 +161,45 @@ describe('TaskEditor', () => {
     expect(screen.getByDisplayValue('1 time in 7')).toBeTruthy()
   })
 
+  it('shows the odds and the boards to expect for minesweeper', () => {
+    render(<TaskEditor initial={newDraft('mines')} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Minesweeper' })).toBeTruthy()
+    expect(
+      screen.getByText(/Careful play clears about \d+% of these boards\. Expect about \d+ boards? played/),
+    ).toBeTruthy()
+    expect(screen.getByText(/A board has 22 mines among 140 squares/)).toBeTruthy()
+    expect(screen.getByText(/The first mine hit loses the board/)).toBeTruthy()
+  })
+
+  it('saves a minesweeper board’s size, mines and the hits it survives', () => {
+    const onSave = vi.fn()
+    render(<TaskEditor initial={newDraft('mines')} onSave={onSave} onCancel={vi.fn()} />)
+    const before = screen.getByText(/Careful play clears/).textContent
+    fireEvent.change(screen.getByDisplayValue('Medium (10 × 14)'), { target: { value: 'small' } })
+    // The mine counts on offer follow the board's size.
+    fireEvent.change(screen.getByDisplayValue('Normal (14)'), { target: { value: 'many' } })
+    expect(screen.getByDisplayValue('Many (18)')).toBeTruthy()
+    fireEvent.change(screen.getByDisplayValue('0'), { target: { value: '2' } })
+    expect(screen.getByText(/A board has 18 mines among 88 squares/)).toBeTruthy()
+    expect(screen.getByText(/A board is lost at mine number 3/)).toBeTruthy()
+    expect(screen.getByText(/Careful play clears/).textContent).not.toBe(before)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      kind: 'mines',
+      size: 'small',
+      density: 'many',
+      lives: 2,
+    })
+  })
+
+  it('reads minesweeper values a share code brought in as ones it offers', () => {
+    const draft = { ...newDraft('mines'), size: 'vast', density: 'none', lives: 9 } as unknown as TaskDraft
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByDisplayValue('Medium (10 × 14)')).toBeTruthy()
+    expect(screen.getByDisplayValue('Normal (22)')).toBeTruthy()
+    expect(screen.getByDisplayValue('3')).toBeTruthy()
+  })
+
   it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
     const { container } = render(
       <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,

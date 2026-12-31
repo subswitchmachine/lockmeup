@@ -48,6 +48,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/wheel.ts` | Wheel of fortune: building a wheel, drawing spins, totals, geometry, the editor's estimate |
 | `src/lib/blackjack.ts` | Blackjack: cards, hand values, playing a hand out of a shoe, what a hand is worth, the editor's estimate |
 | `src/lib/scratch.ts` | Scratch card: drawing a ticket, the grid that records what is scratched off, finding marks, the coin's speed limit, the editor's estimate |
+| `src/lib/mines.ts` | Minesweeper: dealing a board, opening and flagging squares, where a board stands, reading a saved play, the editor's estimate |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
 | `src/components/TaskRunner.tsx` | Renders the current live task from a `TaskSpec` |
@@ -110,7 +111,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel, blackjack, the scratch card) reports its own elapsed time to
+across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -185,6 +186,19 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - Tickets take the spec's images in turn (up to 40, picked at lock time) and go round again
 - Tickets scratched go in the session log through the optional `TaskResult.tickets`. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
 
+### Minesweeper
+
+`MinesTask` is a run of minesweeper boards until a set number are cleared. The rules live in `src/lib/mines.ts`:
+- A board is a pool image under a grid of covered squares. An open square shows how many of its neighbours are mined and lets the image through; a cleared board lifts off its image altogether. Covered squares have no gaps between them, so the image can't be seen early
+- The spec holds the layout as plain numbers (`cols`, `rows`, `mines`), worked out at lock time from the draft's size and density (`minesLayout`). `clampLayout` holds them to a board that can be dealt, and `minesSize()` / `minesDensity()` read anything unknown as medium / normal, because drafts arrive through share codes
+- **A board is dealt with an area already open.** `newBoard` keeps one square and its neighbours clear of mines, then starts play from the board's largest clear area (`bestStart`). So the first move is never a gamble, and no mine is ever placed after a tap
+- **A board is a function of its mines and the play** (`MinesPlay`: the squares open, flagged and hit). The progress saved is `{ won, played, errors, board, play }`, where `won`, `played` and `errors` leave out the board on the table: its result is worked out from the board and the play each time (`boardOutcome`), so it can't be counted twice. `readPlay` drops anything in a saved play that can't be true of its board
+- **Save, then show.** A board is saved before it is in the page, the first one included, and a move that can uncover something (`dig`, `chord`) is saved before what it uncovered is shown (`commit` in `MinesTask`). A flag uncovers nothing, so it is shown at once and saved after. While a move is being saved the next one is ignored
+- Tapping an open number opens the squares round it once as many of them are flagged or hit as it shows (`chord`). A wrong flag makes that hit a mine
+- A board survives `lives` mines (0–3) and is lost at the next; a mine that was hit stays in view and counts as marked. A lost board shows the mines left and any wrong flags, and a new one is dealt on the next image
+- The mines hit, over every board, are the task's `errors` in the session log. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
+- The editor's estimate (`minesOdds`) plays 300 boards per layout with a seeded generator and a solver that only guesses when no number proves a square, and is kept per layout
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -205,7 +219,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 

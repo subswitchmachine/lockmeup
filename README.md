@@ -39,6 +39,9 @@ You use lockmeup at your own risk.
 | ✋ Steady hand | Trace a path without touching the walls |
 | 🎰 Slot machine | Spin three wheels of images until three keys line up |
 | 🎡 Wheel of fortune | Spin a wheel that adds time, multiplies it or grants another spin, then wait out the total |
+| ♠ Blackjack | Play blackjack against the dealer until enough hands are won |
+| 🎫 Scratch card | Scratch tickets to find their hidden marks until enough of them have won |
+| 💣 Minesweeper | Open every square that hides no mine, with an image under the board |
 
 Most tasks support randomised durations/counts, difficulty settings, failure penalties, and an optional slideshow background.
 

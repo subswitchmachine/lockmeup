@@ -160,6 +160,21 @@ describe('specSummary', () => {
     )
   })
 
+  it('renders minesweeper as boards, size, mines and the hits survived', () => {
+    const spec: TaskSpec = {
+      kind: 'mines',
+      imageIds: ['a'],
+      boards: 2,
+      random: false,
+      cols: 10,
+      rows: 14,
+      mines: 22,
+      lives: 0,
+    }
+    expect(specSummary(spec)).toBe('2 boards · 10×14 · 22 mines')
+    expect(specSummary({ ...spec, boards: 1, lives: 1 })).toBe('1 board · 10×14 · 22 mines · survives 1 hit')
+  })
+
   it('renders blackjack as wins, decks and what a loss costs', () => {
     const spec: TaskSpec = { kind: 'blackjack', imageIds: ['a'], wins: 3, random: false, decks: 6, onLoss: 'none' }
     expect(specSummary(spec)).toBe('3 wins · 6 decks')
@@ -206,6 +221,10 @@ describe('resultTally', () => {
       '1,240 tickets',
     )
     expect(resultTally({ kind: 'scratch', durationMs: 1000, errors: 0, tickets: 1 })).toBe('1 ticket')
+  })
+
+  it('is the mines hit for minesweeper', () => {
+    expect(resultTally({ kind: 'mines', durationMs: 1000, errors: 3 })).toBe('3')
   })
 
   it('is the hand count for blackjack', () => {

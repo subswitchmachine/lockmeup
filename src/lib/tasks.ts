@@ -6,6 +6,16 @@ import {
   lossMode,
   type BlackjackLoss,
 } from './blackjack'
+import {
+  MINES_IMAGES,
+  clampBoards,
+  clampLives,
+  minesDensity,
+  minesLayout,
+  minesSize,
+  type MinesDensity,
+  type MinesSize,
+} from './mines'
 import { pickDistinctImages, pickRandomImage } from './puzzleImages'
 import { pick, randInt, shuffle } from './random'
 import {
@@ -241,6 +251,21 @@ export type TaskSpec =
       /** How big the coin is. */
       coin: ScratchCoin
     }
+  | {
+      kind: 'mines'
+      /** The images under the boards; boards take them in turn. */
+      imageIds: string[]
+      /** Boards to clear to finish. */
+      boards: number
+      /** Whether `boards` was drawn from a range (drives hide-random). */
+      random: boolean
+      /** Squares across and down, and how many of them are mined. */
+      cols: number
+      rows: number
+      mines: number
+      /** Mines a board survives before it is lost. */
+      lives: number
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -401,6 +426,16 @@ export type TaskDraft =
       speed: ScratchSpeed
       coin: ScratchCoin
     }
+  | {
+      kind: 'mines'
+      boardsRandom: boolean
+      minBoards: number
+      maxBoards: number
+      size: MinesSize
+      density: MinesDensity
+      /** Mines a board survives before it is lost. */
+      lives: number
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -543,6 +578,16 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         marks: 1,
         speed: 'none',
         coin: 'large',
+      }
+    case 'mines':
+      return {
+        kind,
+        boardsRandom: false,
+        minBoards: 1,
+        maxBoards: 1,
+        size: 'medium',
+        density: 'normal',
+        lives: 0,
       }
   }
 }
@@ -893,6 +938,16 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         marks: clampMarks(draft.marks),
         speed: scratchSpeed(draft.speed),
         coin: scratchCoin(draft.coin),
+      }
+    case 'mines':
+      // Clamped here because a draft can arrive through a share code.
+      return {
+        kind: 'mines',
+        imageIds: pickDistinctImages(MINES_IMAGES, pools),
+        boards: clampBoards(randInt(draft.minBoards, draft.maxBoards)),
+        random: draft.minBoards !== draft.maxBoards,
+        ...minesLayout(minesSize(draft.size), minesDensity(draft.density)),
+        lives: clampLives(draft.lives),
       }
   }
 }

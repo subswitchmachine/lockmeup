@@ -7,6 +7,7 @@ import {
   type HideMode,
   type TaskDraft,
 } from '../lib/tasks'
+import { minesLayout, minesSummary } from '../lib/mines'
 import { scratchSummary } from '../lib/scratch'
 import { wedgeCount } from '../lib/wheel'
 
@@ -33,6 +34,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   wheel: '🎡 Wheel of fortune',
   blackjack: '♠ Blackjack',
   scratch: '🎫 Scratch card',
+  mines: '💣 Minesweeper',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -118,6 +120,11 @@ export function summarize(d: TaskDraft): string {
     }
     case 'scratch':
       return scratchSummary(rng(d.minWins, d.maxWins, d.maxWins === 1 ? 'win' : 'wins'), d)
+    case 'mines':
+      return minesSummary(rng(d.minBoards, d.maxBoards, d.maxBoards === 1 ? 'board' : 'boards'), {
+        ...minesLayout(d.size, d.density),
+        lives: d.lives,
+      })
   }
 }
 
