@@ -554,6 +554,33 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a rotate draft to an image, a size and its assist', () => {
+    const spec = draftToSpec(newDraft('rotate'))
+    expect(spec.kind).toBe('rotate')
+    if (spec.kind === 'rotate') {
+      expect(spec.size).toBe(4)
+      expect(spec.assist).toBe(true)
+      expect(typeof spec.imageId).toBe('string')
+    }
+    const plain = draftToSpec({ ...newDraft('rotate'), assist: false } as TaskDraft)
+    if (plain.kind === 'rotate') expect(plain.assist).toBe(false)
+  })
+
+  it('draws a rotate size from its range, and clamps what a share code could carry', () => {
+    const draft: TaskDraft = { ...newDraft('rotate'), random: true, minSize: 3, maxSize: 5 }
+    for (let i = 0; i < 30; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'rotate') {
+        expect(spec.size).toBeGreaterThanOrEqual(3)
+        expect(spec.size).toBeLessThanOrEqual(5)
+      }
+    }
+    const big = draftToSpec({ ...newDraft('rotate'), minSize: 500, maxSize: 500 } as TaskDraft)
+    if (big.kind === 'rotate') expect(big.size).toBe(12)
+    const small = draftToSpec({ ...newDraft('rotate'), minSize: 0, maxSize: 0 } as TaskDraft)
+    if (small.kind === 'rotate') expect(small.size).toBe(2)
+  })
+
   it('resolves a wheel draft to its wedges and a landing for every spin', () => {
     const spec = draftToSpec(newDraft('wheel'))
     expect(spec.kind).toBe('wheel')

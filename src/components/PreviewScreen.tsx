@@ -2,6 +2,7 @@ import type { TaskSpec } from '../lib/tasks'
 import { BlackjackTask } from './BlackjackTask'
 import { ScratchTask } from './ScratchTask'
 import { MinesTask } from './MinesTask'
+import { RotateTask } from './RotateTask'
 import { trustedNow } from '../lib/trustedTime'
 import { useNow } from '../hooks/useNow'
 import { FocusTask } from './FocusTask'
@@ -262,6 +263,18 @@ function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
             mines={spec.mines}
             lives={spec.lives}
             hideTarget={false}
+            nextLabel={nextLabel}
+            onComplete={onExit}
+          />
+        </div>
+      )
+    case 'rotate':
+      return (
+        <div className="task-runner">
+          <RotateTask
+            imageId={spec.imageId}
+            size={spec.size}
+            assist={spec.assist}
             nextLabel={nextLabel}
             onComplete={onExit}
           />

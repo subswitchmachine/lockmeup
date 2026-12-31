@@ -200,6 +200,28 @@ describe('TaskEditor', () => {
     expect(screen.getByDisplayValue('3')).toBeTruthy()
   })
 
+  it('saves the tiles and the assist of a rotate puzzle', () => {
+    const onSave = vi.fn()
+    render(<TaskEditor initial={newDraft('rotate')} onSave={onSave} onCancel={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Rotate the tiles' })).toBeTruthy()
+    expect(screen.getByText(/A tap turns a tile a quarter turn clockwise/)).toBeTruthy()
+    fireEvent.change(screen.getByDisplayValue('4'), { target: { value: '7' } })
+    fireEvent.click(screen.getByLabelText('Mark the top of hard-to-read tiles'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      kind: 'rotate',
+      minSize: 7,
+      maxSize: 7,
+      assist: false,
+    })
+  })
+
+  it('shows a rotate size a share code brought in as one it offers', () => {
+    const draft = { ...newDraft('rotate'), minSize: 40, maxSize: 40 } as TaskDraft
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByDisplayValue('12')).toBeTruthy()
+  })
+
   it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
     const { container } = render(
       <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,

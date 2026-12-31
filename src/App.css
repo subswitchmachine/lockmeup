@@ -2221,6 +2221,33 @@
   }
 }
 
+/* ---- Rotate the tiles task ---- */
+/* On the sliding puzzle's board. A tile's corners swing outside its square as
+   it turns, so the one being turned rides above its neighbours. */
+.rotate-tile {
+  transition: transform 0.18s ease-out;
+}
+
+.rotate-tile:hover,
+.rotate-tile:focus,
+.rotate-tile:active {
+  z-index: 1;
+}
+
+/* Marks the top of a tile too plain to read: it points up once the tile is upright. */
+.rotate-hint {
+  position: absolute;
+  top: 4%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  line-height: 1;
+  color: #fff;
+  opacity: 0.75;
+  pointer-events: none;
+  text-shadow: 0 0 3px #000, 0 0 6px #000;
+}
+
 /* ---- Wheel of fortune task ---- */
 .wheel {
   position: relative;

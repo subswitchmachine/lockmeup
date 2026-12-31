@@ -14,6 +14,7 @@ import { SlotsTask } from './SlotsTask'
 import { BlackjackTask } from './BlackjackTask'
 import { ScratchTask } from './ScratchTask'
 import { MinesTask } from './MinesTask'
+import { RotateTask } from './RotateTask'
 import { TimedWait } from './TimedWait'
 import { WheelTask } from './WheelTask'
 
@@ -319,6 +320,20 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             persistKey={persistKey}
             nextLabel={nextLabel}
             // The errors are the mines hit, over every board.
+            onComplete={(errors, elapsedMs) => finish(errors, {}, elapsedMs)}
+          />
+        </div>
+      )
+    case 'rotate':
+      return (
+        <div className="task-runner">
+          <RotateTask
+            key={key}
+            imageId={current.imageId}
+            size={current.size}
+            assist={current.assist}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
             onComplete={(errors, elapsedMs) => finish(errors, {}, elapsedMs)}
           />
         </div>

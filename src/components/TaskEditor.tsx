@@ -58,6 +58,7 @@ import {
   minesLayout,
   minesSize,
 } from '../lib/mines'
+import { ROTATE_SIZE_OPTIONS, clampRotateSize } from '../lib/rotate'
 import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
 import {
   WHEEL_MAX_SEGMENTS,
@@ -92,6 +93,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   blackjack: 'Blackjack',
   scratch: 'Scratch card',
   mines: 'Minesweeper',
+  rotate: 'Rotate the tiles',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -110,6 +112,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   blackjack: 'Play blackjack against the dealer until you have won enough hands.',
   scratch: 'Scratch tickets to find their hidden marks until enough of them have won.',
   mines: 'Open every square that hides no mine, using the numbers to work out where the mines are.',
+  rotate: 'Turn the tiles of a cut-up photo until every one is the right way up.',
 }
 
 interface TaskEditorProps {
@@ -926,6 +929,39 @@ function Fields({
         </>
       )
     }
+    case 'rotate':
+      return (
+        <>
+          <CountField
+            label="Tiles per short side"
+            options={ROTATE_SIZE_OPTIONS}
+            random={draft.random}
+            // A draft from a share code may carry a size the list doesn't offer.
+            min={clampRotateSize(draft.minSize)}
+            max={clampRotateSize(draft.maxSize)}
+            setRandom={(r) =>
+              onChange({ ...draft, random: r, maxSize: r ? draft.maxSize : draft.minSize })
+            }
+            setSingle={(v) => onChange({ ...draft, minSize: v, maxSize: v })}
+            setMin={(v) => onChange({ ...draft, minSize: v, maxSize: Math.max(v, draft.maxSize) })}
+            setMax={(v) => onChange({ ...draft, minSize: Math.min(v, draft.minSize), maxSize: v })}
+          />
+          <Row label="Plain-tile assist">
+            <label className="modal-checkbox">
+              <input
+                type="checkbox"
+                checked={draft.assist}
+                onChange={(e) => onChange({ ...draft, assist: e.target.checked })}
+              />
+              Mark the top of hard-to-read tiles
+            </label>
+          </Row>
+          <p className="modal-note">
+            The photo is cut into square tiles, each turned at random. A tap turns a tile a quarter
+            turn clockwise. The long side gets as many tiles as the photo's shape calls for.
+          </p>
+        </>
+      )
   }
 }
 

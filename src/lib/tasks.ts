@@ -18,6 +18,7 @@ import {
 } from './mines'
 import { pickDistinctImages, pickRandomImage } from './puzzleImages'
 import { pick, randInt, shuffle } from './random'
+import { clampRotateSize } from './rotate'
 import {
   SCRATCH_DEFAULT_ONE_IN,
   SCRATCH_IMAGES,
@@ -266,6 +267,8 @@ export type TaskSpec =
       /** Mines a board survives before it is lost. */
       lives: number
     }
+  // The grid is worked out from the image when the task runs, as for `sliding`.
+  | { kind: 'rotate'; imageId: string; size: number; assist: boolean }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -436,6 +439,7 @@ export type TaskDraft =
       /** Mines a board survives before it is lost. */
       lives: number
     }
+  | { kind: 'rotate'; random: boolean; minSize: number; maxSize: number; assist: boolean }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -589,6 +593,8 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         density: 'normal',
         lives: 0,
       }
+    case 'rotate':
+      return { kind, random: false, minSize: 4, maxSize: 4, assist: true }
   }
 }
 
@@ -948,6 +954,13 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         random: draft.minBoards !== draft.maxBoards,
         ...minesLayout(minesSize(draft.size), minesDensity(draft.density)),
         lives: clampLives(draft.lives),
+      }
+    case 'rotate':
+      return {
+        kind: 'rotate',
+        imageId: pickRandomImage(pools).id,
+        size: clampRotateSize(randInt(draft.minSize, draft.maxSize)),
+        assist: draft.assist,
       }
   }
 }

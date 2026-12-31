@@ -49,6 +49,8 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/blackjack.ts` | Blackjack: cards, hand values, playing a hand out of a shoe, what a hand is worth, the editor's estimate |
 | `src/lib/scratch.ts` | Scratch card: drawing a ticket, the grid that records what is scratched off, finding marks, the coin's speed limit, the editor's estimate |
 | `src/lib/mines.ts` | Minesweeper: dealing a board, opening and flagging squares, where a board stands, reading a saved play, the editor's estimate |
+| `src/lib/rotate.ts` | Rotate the tiles: the grid for an image, the starting turns, reading saved turns |
+| `src/lib/flatTiles.ts` | Finds the near-uniform tiles of an image, for the sliding and rotate puzzles' hints |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
 | `src/components/TaskRunner.tsx` | Renders the current live task from a `TaskSpec` |
@@ -111,7 +113,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper) reports its own elapsed time to
+across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -199,6 +201,15 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - The mines hit, over every board, are the task's `errors` in the session log. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
 - The editor's estimate (`minesOdds`) plays 300 boards per layout with a seeded generator and a solver that only guesses when no number proves a square, and is kept per layout
 
+### Rotate the tiles
+
+`RotateTask` cuts an image into square tiles, each turned by a number of quarter turns; a tap turns a tile clockwise, and the puzzle is solved once every tile is upright. The helpers live in `src/lib/rotate.ts`:
+- The grid comes from the image when the task runs, like the sliding puzzle's: `size` tiles on the shorter side (2–12), and as many on the longer as the image's shape calls for (`rotateGrid`)
+- Turns are counted up and never wrapped while the task runs, so a tile always turns the same way on screen; they are saved as 0–3
+- Nothing is hidden, so there is no save-then-show here. The turns are saved after every tap (`{ cols, rows, turns, wallStart }`) only so a reload doesn't cost the work done; turns saved for another grid are ignored
+- A tile's label must not say whether it is upright: that would solve the puzzle for anyone who reads it
+- With the assist on, a near-uniform tile (`detectFlatTiles`, shared with the sliding puzzle) carries an arrow that points up when it is upright
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -219,7 +230,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, rotate the tiles, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 

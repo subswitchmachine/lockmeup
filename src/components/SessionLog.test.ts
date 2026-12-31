@@ -175,6 +175,10 @@ describe('specSummary', () => {
     expect(specSummary({ ...spec, boards: 1, lives: 1 })).toBe('1 board · 10×14 · 22 mines · survives 1 hit')
   })
 
+  it('renders rotate the tiles as its tiles per side', () => {
+    expect(specSummary({ kind: 'rotate', imageId: 'a', size: 5, assist: true })).toBe('5 tiles/side')
+  })
+
   it('renders blackjack as wins, decks and what a loss costs', () => {
     const spec: TaskSpec = { kind: 'blackjack', imageIds: ['a'], wins: 3, random: false, decks: 6, onLoss: 'none' }
     expect(specSummary(spec)).toBe('3 wins · 6 decks')

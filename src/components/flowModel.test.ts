@@ -27,6 +27,7 @@ describe('KIND_LABEL', () => {
       'blackjack',
       'scratch',
       'mines',
+      'rotate',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -196,6 +197,13 @@ describe('summarize', () => {
       lives: 2,
     }
     expect(summarize(draft)).toBe('1–3 boards · 8×11 · 18 mines · survives 2 hits')
+  })
+
+  it('summarises a rotate draft by its tiles per side', () => {
+    expect(summarize(newDraft('rotate'))).toBe('4 tiles/side')
+    expect(summarize({ ...newDraft('rotate'), random: true, minSize: 3, maxSize: 6 } as TaskDraft)).toBe(
+      '3–6 tiles/side',
+    )
   })
 
   it('summarises a blackjack draft by wins, decks and what a loss costs', () => {

@@ -362,6 +362,34 @@ describe('TaskRunner', () => {
     })
   })
 
+  it('renders rotate the tiles, and logs it when it is solved', async () => {
+    const onTaskComplete = vi.fn()
+    // An image that loads as soon as it is given a source.
+    class LoadedImage {
+      onload: (() => void) | null = null
+      naturalWidth = 100
+      naturalHeight = 100
+      set src(_url: string) {
+        queueMicrotask(() => this.onload?.())
+      }
+    }
+    vi.stubGlobal('Image', LoadedImage)
+    vi.mocked(loadTaskProgress).mockResolvedValue({ cols: 2, rows: 2, turns: [0, 0, 3, 0], wallStart: 0 })
+    const rotate: TaskSpec = { kind: 'rotate', imageId: 'a', size: 2, assist: true }
+    render(<TaskRunner meta={lock([rotate])} now={0} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    const tiles = document.querySelectorAll<HTMLButtonElement>('.rotate-tile')
+    expect(tiles).toHaveLength(4)
+    fireEvent.click(tiles[2])
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    vi.unstubAllGlobals()
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'rotate',
+      durationMs: expect.any(Number),
+      errors: 0,
+    })
+  })
+
   const wheel: TaskSpec = {
     kind: 'wheel',
     segments: [

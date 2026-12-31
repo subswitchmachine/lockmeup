@@ -35,6 +35,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   blackjack: '♠ Blackjack',
   scratch: '🎫 Scratch card',
   mines: '💣 Minesweeper',
+  rotate: '🔄 Rotate tiles',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -125,6 +126,8 @@ export function summarize(d: TaskDraft): string {
         ...minesLayout(d.size, d.density),
         lives: d.lives,
       })
+    case 'rotate':
+      return rng(d.minSize, d.maxSize, 'tiles/side')
   }
 }
 

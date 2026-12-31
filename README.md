@@ -42,6 +42,7 @@ You use lockmeup at your own risk.
 | ♠ Blackjack | Play blackjack against the dealer until enough hands are won |
 | 🎫 Scratch card | Scratch tickets to find their hidden marks until enough of them have won |
 | 💣 Minesweeper | Open every square that hides no mine, with an image under the board |
+| 🔄 Rotate tiles | Turn the tiles of a cut-up photo until every one is the right way up |
 
 Most tasks support randomised durations/counts, difficulty settings, failure penalties, and an optional slideshow background.
 
