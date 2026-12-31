@@ -12,6 +12,9 @@ const wheelDraft = (): Extract<TaskDraft, { kind: 'wheel' }> => {
   return draft
 }
 const saveButton = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+/** The estimate line under the fields: its time, and what the time is made of. */
+const estimateTime = () => document.querySelector('.modal-estimate-time')?.textContent ?? null
+const estimateDetail = () => document.querySelector('.modal-estimate-detail')?.textContent ?? null
 
 describe('TaskEditor', () => {
   it('renders the kind title and description by default', () => {
@@ -19,7 +22,7 @@ describe('TaskEditor', () => {
       <TaskEditor initial={newDraft('memory')} onSave={vi.fn()} onCancel={vi.fn()} />,
     )
     expect(screen.getByRole('heading', { name: 'Memory' })).toBeTruthy()
-    expect(screen.getByText(/Flip pairs of tiles/)).toBeTruthy()
+    expect(screen.getByText(/Flip tiles two at a time/)).toBeTruthy()
   })
 
   it('lets the parent override the title (and hides the description)', () => {
@@ -77,19 +80,64 @@ describe('TaskEditor', () => {
   it('disables Save when a typing task has an empty line', () => {
     render(<TaskEditor initial={newDraft('typing')} onSave={vi.fn()} onCancel={vi.fn()} />)
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+    // Nothing to estimate until there is a line to type.
+    expect(estimateTime()).toBeNull()
+  })
+
+  it('shows a time estimate in every task editor', () => {
+    const kinds: TaskDraft['kind'][] = [
+      'jigsaw', 'sliding', 'memory', 'wait', 'hold', 'focus', 'tap', 'sequence', 'steady', 'slots',
+      'wheel', 'blackjack', 'scratch', 'mines', 'rotate', 'lights', 'pig', 'maze',
+    ]
+    for (const kind of kinds) {
+      render(<TaskEditor initial={newDraft(kind)} onSave={vi.fn()} onCancel={vi.fn()} />)
+      expect(screen.getByText('Estimated time'), kind).toBeTruthy()
+      expect(estimateTime(), kind).toMatch(/\d (sec|min|h|days)$/)
+      cleanup()
+    }
+  })
+
+  it('words the estimate by how firm it is', () => {
+    render(<TaskEditor initial={newDraft('wait')} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(estimateTime()).toBe('5 min')
+    cleanup()
+    render(<TaskEditor initial={newDraft('hold')} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(estimateTime()).toBe('at least 30 sec')
+    // Only the tasks of chance say what their time is made of.
+    expect(estimateDetail()).toBeNull()
+    cleanup()
+    render(
+      <TaskEditor
+        initial={{ ...newDraft('typing'), line: 'I will not open the box early.' } as TaskDraft}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+    expect(estimateTime()).toBe('about 48 sec')
+  })
+
+  it('leaves the estimate out while a wheel cannot be saved', () => {
+    const draft: TaskDraft = {
+      ...wheelDraft(),
+      segments: [{ ...wheelDraft().segments[0], spinAgain: true }],
+    }
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(estimateTime()).toBeNull()
   })
 
   it('shows the odds and expected spins for a slot machine', () => {
     render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Slot machine' })).toBeTruthy()
-    expect(screen.getByText(/1 in 125 per spin\. Expect about 125 spins \(6 min\)/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 6 min')
+    expect(estimateDetail()).toBe('125 spins on average · jackpot 1 in 125 a spin')
   })
 
   it('updates the slot machine odds when the face count changes', () => {
     const onSave = vi.fn()
     render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '10' } })
-    expect(screen.getByText(/1 in 1,000 per spin/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 50 min')
+    expect(estimateDetail()).toBe('1,000 spins on average · jackpot 1 in 1,000 a spin')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0]).toMatchObject({ kind: 'slots', minFaces: 10, maxFaces: 10 })
   })
@@ -98,20 +146,23 @@ describe('TaskEditor', () => {
     const draft: TaskDraft = { ...newDraft('slots'), facesRandom: true, minFaces: 5, maxFaces: 10 }
     render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getAllByRole('combobox')).toHaveLength(2)
-    expect(screen.getByText(/1 in 125 to 1 in 1,000 per spin/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 6–50 min')
+    expect(estimateDetail()).toBe('125–1,000 spins on average · jackpot 1 in 125 to 1 in 1,000 a spin')
   })
 
   it('shows the win rate and the hands to expect for blackjack', () => {
     render(<TaskEditor initial={newDraft('blackjack')} onSave={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Blackjack' })).toBeTruthy()
-    expect(screen.getByText(/about 43% of hands are won\. Expect about 11 hands \(2 min\)/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 2 min')
+    expect(estimateDetail()).toBe('11 hands on average · sound play wins 43%')
   })
 
   it('expects many more hands of blackjack when a loss takes a win away', () => {
     const onSave = vi.fn()
     render(<TaskEditor initial={newDraft('blackjack')} onSave={onSave} onCancel={vi.fn()} />)
     fireEvent.change(screen.getByDisplayValue('Costs nothing'), { target: { value: 'lose-win' } })
-    expect(screen.getByText(/Expect about 30 hands \(5 min\)/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 5 min')
+    expect(estimateDetail()).toBe('30 hands on average · sound play wins 43%')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0]).toMatchObject({ kind: 'blackjack', onLoss: 'lose-win', minWins: 5 })
   })
@@ -128,8 +179,8 @@ describe('TaskEditor', () => {
   it('shows the odds and the tickets to expect for a scratch card', () => {
     render(<TaskEditor initial={newDraft('scratch')} onSave={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Scratch card' })).toBeTruthy()
-    expect(screen.getByText(/1 ticket in 3 wins\. Expect about 9 tickets \(71 sec\)/)).toBeTruthy()
-    expect(screen.getByText(/a key on a winning ticket, a cross on a losing one/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 71 sec')
+    expect(estimateDetail()).toBe('9 tickets on average · 1 in 3 wins')
   })
 
   it('saves a scratch card’s odds, marks, coin size and coin speed', () => {
@@ -138,13 +189,11 @@ describe('TaskEditor', () => {
     fireEvent.change(screen.getByDisplayValue('1 time in 3'), { target: { value: '10' } })
     fireEvent.change(screen.getByDisplayValue('1'), { target: { value: '3' } })
     fireEvent.change(screen.getByDisplayValue('No limit'), { target: { value: 'slow' } })
-    const before = screen.getByText(/1 ticket in 10 wins/).textContent
+    const before = estimateTime()
     fireEvent.change(screen.getByDisplayValue('Large'), { target: { value: 'small' } })
     // A smaller coin has further to travel: the estimate moves with it.
-    expect(screen.getByText(/1 ticket in 10 wins/).textContent).not.toBe(before)
-    expect(screen.getByText(/1 ticket in 10 wins\. Expect about 30 tickets/)).toBeTruthy()
-    expect(screen.getByText(/On a winning ticket all are keys; on a losing ticket one is a cross/)).toBeTruthy()
-    expect(screen.getByText(/the coin moves at its own pace/)).toBeTruthy()
+    expect(estimateTime()).not.toBe(before)
+    expect(estimateDetail()).toBe('30 tickets on average · 1 in 10 wins')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0]).toMatchObject({
       kind: 'scratch',
@@ -164,25 +213,20 @@ describe('TaskEditor', () => {
   it('shows the odds and the boards to expect for minesweeper', () => {
     render(<TaskEditor initial={newDraft('mines')} onSave={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Minesweeper' })).toBeTruthy()
-    expect(
-      screen.getByText(/Careful play clears about \d+% of these boards\. Expect about \d+ boards? played/),
-    ).toBeTruthy()
-    expect(screen.getByText(/A board has 22 mines among 140 squares/)).toBeTruthy()
-    expect(screen.getByText(/The first mine hit loses the board/)).toBeTruthy()
+    expect(estimateTime()).toMatch(/^about \d+ min$/)
+    expect(estimateDetail()).toMatch(/^\d+ boards? on average · careful play clears \d+%$/)
   })
 
   it('saves a minesweeper board’s size, mines and the hits it survives', () => {
     const onSave = vi.fn()
     render(<TaskEditor initial={newDraft('mines')} onSave={onSave} onCancel={vi.fn()} />)
-    const before = screen.getByText(/Careful play clears/).textContent
+    const before = estimateDetail()
     fireEvent.change(screen.getByDisplayValue('Medium (10 × 14)'), { target: { value: 'small' } })
     // The mine counts on offer follow the board's size.
     fireEvent.change(screen.getByDisplayValue('Normal (14)'), { target: { value: 'many' } })
     expect(screen.getByDisplayValue('Many (18)')).toBeTruthy()
     fireEvent.change(screen.getByDisplayValue('0'), { target: { value: '2' } })
-    expect(screen.getByText(/A board has 18 mines among 88 squares/)).toBeTruthy()
-    expect(screen.getByText(/A board is lost at mine number 3/)).toBeTruthy()
-    expect(screen.getByText(/Careful play clears/).textContent).not.toBe(before)
+    expect(estimateDetail()).not.toBe(before)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0]).toMatchObject({
       kind: 'mines',
@@ -204,8 +248,9 @@ describe('TaskEditor', () => {
     const onSave = vi.fn()
     render(<TaskEditor initial={newDraft('rotate')} onSave={onSave} onCancel={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Rotate the tiles' })).toBeTruthy()
-    expect(screen.getByText(/A tap turns a tile a quarter turn clockwise/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 48 sec')
     fireEvent.change(screen.getByDisplayValue('4'), { target: { value: '7' } })
+    expect(estimateTime()).toBe('about 2 min')
     fireEvent.click(screen.getByLabelText('Mark the top of hard-to-read tiles'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0]).toMatchObject({
@@ -226,9 +271,11 @@ describe('TaskEditor', () => {
     const onSave = vi.fn()
     render(<TaskEditor initial={newDraft('lights')} onSave={onSave} onCancel={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Lights out' })).toBeTruthy()
-    expect(screen.getByText(/it can always be solved, in as many\s+presses or fewer/)).toBeTruthy()
+    const before = estimateTime()
     fireEvent.change(screen.getByDisplayValue('4'), { target: { value: '5' } })
     fireEvent.change(screen.getByDisplayValue('6'), { target: { value: '9' } })
+    // More presses to undo: the estimate moves with them.
+    expect(estimateTime()).not.toBe(before)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0]).toMatchObject({
       kind: 'lights',
@@ -251,9 +298,8 @@ describe('TaskEditor', () => {
     expect(screen.getByRole('heading', { name: 'Pig' })).toBeTruthy()
     expect(screen.getByRole('option', { name: 'Normal (53 points)' })).toBeTruthy()
     expect(screen.getByRole('option', { name: 'Brutal (82 points)' })).toBeTruthy()
-    expect(
-      screen.getByText(/A round asks for 53 points in 5 turns.*Expect about 2 rounds played \(2 min\)/),
-    ).toBeTruthy()
+    expect(estimateTime()).toBe('about 2 min')
+    expect(estimateDetail()).toBe('2 rounds on average · the best play wins 50%')
   })
 
   it('saves the rounds, the turns and the difficulty of a game of pig', () => {
@@ -262,7 +308,8 @@ describe('TaskEditor', () => {
     fireEvent.change(screen.getByDisplayValue('5'), { target: { value: '8' } })
     // The points on offer follow the turns.
     fireEvent.change(screen.getByDisplayValue('Normal (79 points)'), { target: { value: 'hard' } })
-    expect(screen.getByText(/A round asks for 95 points in 8 turns/)).toBeTruthy()
+    expect(screen.getByDisplayValue('Hard (95 points)')).toBeTruthy()
+    expect(estimateDetail()).toMatch(/^3 rounds on average · the best play wins 3\d%$/)
     fireEvent.click(screen.getByText('random'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0]).toMatchObject({
@@ -284,8 +331,10 @@ describe('TaskEditor', () => {
     const onSave = vi.fn()
     render(<TaskEditor initial={newDraft('maze')} onSave={onSave} onCancel={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Fog maze' })).toBeTruthy()
-    expect(screen.getByText(/the way\s+out stays locked until every one has been picked up/)).toBeTruthy()
+    const before = estimateTime()
     fireEvent.change(screen.getByDisplayValue('8'), { target: { value: '12' } })
+    // A bigger maze takes longer to walk.
+    expect(estimateTime()).not.toBe(before)
     fireEvent.change(screen.getByDisplayValue('0'), { target: { value: '3' } })
     fireEvent.click(screen.getByLabelText('Hide again what is out of sight'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -314,8 +363,8 @@ describe('TaskEditor', () => {
     expect(container.querySelectorAll('.wheel-row')).toHaveLength(6)
     expect(container.querySelectorAll('.wheel-editor-preview .wheel-wedge')).toHaveLength(8)
     expect(screen.getByText('8 of 24 wedges')).toBeTruthy()
-    expect(screen.getByText(/Expect a wait of about \d+ min from about 3\.\d spins/)).toBeTruthy()
-    expect(screen.getByText(/Multipliers apply once, to the final total/)).toBeTruthy()
+    expect(estimateTime()).toMatch(/^about \d+ min$/)
+    expect(estimateDetail()).toMatch(/^3\.\d spins on average · 1 run in 20 reaches \d+ min$/)
   })
 
   it('offers no multiplier of zero', () => {
@@ -408,9 +457,9 @@ describe('TaskEditor', () => {
     const draft: TaskDraft = { ...wheelDraft(), minSpins: 20, maxSpins: 20 }
     render(<TaskEditor initial={draft} onSave={onSave} onCancel={vi.fn()} />)
     // Twenty spins of this wheel run far past two hours, so the cap is the wait.
-    expect(screen.queryByText(/Expect a wait of about 2 h from/)).toBeNull()
+    expect(estimateTime()).not.toBe('about 2 h')
     fireEvent.click(screen.getByLabelText('Cap the wait'))
-    expect(screen.getByText(/Expect a wait of about 2 h from/)).toBeTruthy()
+    expect(estimateTime()).toBe('about 2 h')
     fireEvent.click(saveButton())
     expect(onSave.mock.calls[0][0].cap).toEqual({ enabled: true, amount: 2, unit: 'hours' })
   })

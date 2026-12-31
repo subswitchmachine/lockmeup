@@ -8,7 +8,6 @@ import {
   clampBoards,
   clampLayout,
   clampLives,
-  describeMines,
   dig,
   firstPlay,
   isBoard,
@@ -401,14 +400,5 @@ describe('the estimate', () => {
         expect(e.minMs).toBeGreaterThan(0)
       }
     }
-  })
-
-  it('describes a draft in boards and time', () => {
-    expect(describeMines({ minBoards: 1, maxBoards: 1, size: 'small', density: 'few', lives: 3 })).toMatch(
-      /^Careful play clears about \d+% of these boards\. Expect about 1 board played \(.+\)\.$/,
-    )
-    expect(
-      describeMines({ minBoards: 2, maxBoards: 6, size: 'medium', density: 'many', lives: 0 }),
-    ).toMatch(/Expect about \d+–\d+ boards played \(.+ to .+\)\.$/)
   })
 })

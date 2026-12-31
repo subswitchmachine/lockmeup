@@ -13,7 +13,6 @@ import {
   capToMs,
   clampMultiplier,
   clampSpins,
-  describeWheel,
   drawSpins,
   estimateWheel,
   historyText,
@@ -472,39 +471,5 @@ describe('estimateWheel', () => {
       cap: { enabled: true, amount: 30, unit: 'minutes' },
     })
     expect(e.highMs).toBe(30 * MIN)
-  })
-})
-
-describe('describeWheel', () => {
-  it('states the wait and spins of a wheel with nothing left to chance', () => {
-    expect(
-      describeWheel({
-        segments: [row({ amount: 10, copies: 4 })],
-        minSpins: 3,
-        maxSpins: 3,
-        cap: noCap,
-      }),
-    ).toBe('Expect a wait of about 30 min from 3 spins.')
-  })
-
-  it('adds the unlucky run when luck is involved', () => {
-    const text = describeWheel({
-      segments: WHEEL_PRESETS.standard.rows(),
-      minSpins: 3,
-      maxSpins: 3,
-      cap: noCap,
-    })
-    expect(text).toMatch(/^Expect a wait of about \d+ min from about 3\.\d spins\. One run in twenty reaches /)
-  })
-
-  it('says so when the typical run has no wait', () => {
-    expect(
-      describeWheel({
-        segments: [row({ copies: 9 }), row({ amount: 5 })],
-        minSpins: 1,
-        maxSpins: 1,
-        cap: noCap,
-      }),
-    ).toBe('Expect no wait at all from 1 spin. One run in twenty reaches 5 min.')
   })
 })

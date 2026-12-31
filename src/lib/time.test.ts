@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRemaining, formatShort, roughDuration, UNIT_MS, UNIT_SHORT } from './time'
+import { formatRemaining, formatShort, roughDuration, roughRange, UNIT_MS, UNIT_SHORT } from './time'
 
 describe('formatRemaining', () => {
   it('shows minutes and seconds for sub-hour durations', () => {
@@ -85,5 +85,25 @@ describe('roughDuration', () => {
     expect(roughDuration(24_000_000)).toBe('6.7 h')
     expect(roughDuration(20 * 3_600_000)).toBe('20 h')
     expect(roughDuration(3.5 * 86_400_000)).toBe('3.5 days')
+  })
+})
+
+describe('roughRange', () => {
+  it('gives one figure when both ends come to the same', () => {
+    expect(roughRange(375_000, 375_000)).toBe('6 min')
+    expect(roughRange(360_000, 375_000)).toBe('6 min')
+  })
+
+  it('names the unit once when both ends share it', () => {
+    expect(roughRange(30_000, 60_000)).toBe('30–60 sec')
+    expect(roughRange(5 * 60_000, 20 * 60_000)).toBe('5–20 min')
+  })
+
+  it('spells both ends out when the units differ', () => {
+    expect(roughRange(375_000, 9_000_000)).toBe('6 min to 2.5 h')
+  })
+
+  it('takes the ends in either order', () => {
+    expect(roughRange(60_000, 30_000)).toBe('30–60 sec')
   })
 })

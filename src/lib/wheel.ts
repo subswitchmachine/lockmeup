@@ -1,5 +1,5 @@
 import { seeded } from './random'
-import { UNIT_MS, formatShort, roughDuration, type DurationUnit } from './time'
+import { UNIT_MS, formatShort, type DurationUnit } from './time'
 
 /**
  * Game maths for the wheel of fortune task, kept free of React so it can be
@@ -447,20 +447,4 @@ export function estimateWheel(d: WheelRanges, runs = 4000): WheelEstimate {
     meanSpins: spinsTaken / runs,
     fixedSpins: lo === hi && !wheel.some((segment) => segment.spinAgain),
   }
-}
-
-/** The editor's line on what a wheel draft is likely to cost. */
-export function describeWheel(d: WheelRanges): string {
-  const e = estimateWheel(d)
-  const whole = Math.round(e.meanSpins)
-  const spins = e.fixedSpins
-    ? `${whole} ${whole === 1 ? 'spin' : 'spins'}`
-    : `about ${Math.round(e.meanSpins * 10) / 10} spins`
-  const typical =
-    e.medianMs < 1000 ? 'no wait at all' : `a wait of about ${roughDuration(e.medianMs)}`
-  const unlucky =
-    e.highMs >= 1000 && e.highMs > e.medianMs
-      ? ` One run in twenty reaches ${roughDuration(e.highMs)}.`
-      : ''
-  return `Expect ${typical} from ${spins}.${unlucky}`
 }

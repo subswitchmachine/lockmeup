@@ -3395,11 +3395,37 @@
   margin: -4px 0 0;
 }
 
-.modal-note {
-  font-size: 12.5px;
+/* The time estimate, in the same place in every task editor: under the
+   fields, above the buttons, so it stays in view while the fields scroll. */
+.modal-estimate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
   line-height: 1.45;
   color: var(--text);
-  max-width: 52ch;
+}
+
+.modal-estimate-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  opacity: 0.55;
+}
+
+.modal-estimate-time {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.modal-estimate-detail {
+  flex-basis: 100%;
+  font-size: 12.5px;
 }
 
 .modal-body {

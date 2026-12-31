@@ -8,7 +8,6 @@ import {
   applyRoll,
   clampRounds,
   clampTurns,
-  describePig,
   newRound,
   pigDifficulty,
   pigEstimate,
@@ -230,15 +229,6 @@ describe('summaries and the estimate', () => {
     expect(e.minRounds).toBeGreaterThanOrEqual(1)
     expect(pigEstimate({ minRounds: 0, maxRounds: 9999, turns: 3, difficulty: 'easy' }).maxRounds).toBe(
       Math.round(PIG_MAX_ROUNDS / e.win),
-    )
-  })
-
-  it('describes a draft for the editor', () => {
-    expect(describePig({ minRounds: 1, maxRounds: 1, turns: 5, difficulty: 'normal' })).toBe(
-      'A round asks for 53 points in 5 turns, which the best play manages about 50% of the time. Expect about 2 rounds played (2 min).',
-    )
-    expect(describePig({ minRounds: 2, maxRounds: 5, turns: 6, difficulty: 'hard' })).toBe(
-      'A round asks for 76 points in 6 turns, which the best play manages about 34% of the time. Expect about 6–15 rounds played (6 min to 14 min).',
     )
   })
 })

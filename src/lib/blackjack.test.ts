@@ -10,7 +10,6 @@ import {
   cardName,
   clampDecks,
   clampWins,
-  describeBlackjack,
   expectedHands,
   handLabel,
   handOdds,
@@ -408,14 +407,5 @@ describe('the estimate', () => {
     const held = blackjackEstimate({ minWins: 1, maxWins: BJ_MAX_WINS['lose-win'], decks: 8, onLoss: 'lose-win' })
     expect(wild).toEqual(held)
     expect(Number.isFinite(wild.maxHands)).toBe(true)
-  })
-
-  it('describes a fixed target and a range', () => {
-    expect(describeBlackjack({ minWins: 5, maxWins: 5, decks: 6, onLoss: 'none' })).toBe(
-      'Played well, about 43% of hands are won. Expect about 11 hands (2 min).',
-    )
-    expect(describeBlackjack({ minWins: 5, maxWins: 10, decks: 6, onLoss: 'lose-win' })).toBe(
-      'Played well, about 43% of hands are won. Expect about 30–120 hands (5 min to 20 min).',
-    )
   })
 })

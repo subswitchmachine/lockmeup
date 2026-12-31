@@ -1,5 +1,4 @@
 import { seeded, shuffle } from './random'
-import { roughDuration } from './time'
 
 /**
  * Minesweeper: a pool image under a grid of covered squares, some of which
@@ -547,19 +546,4 @@ export function minesEstimate(d: MinesRanges): {
     minMs: lo * perWin * 1000,
     maxMs: hi * perWin * 1000,
   }
-}
-
-const count = (x: number) => x.toLocaleString('en-US')
-
-/** The editor's line on what a draft's settings mean in boards and time. */
-export function describeMines(d: MinesRanges): string {
-  const e = minesEstimate(d)
-  const fixed = e.minBoards === e.maxBoards
-  const boards = fixed ? count(e.minBoards) : `${count(e.minBoards)}–${count(e.maxBoards)}`
-  const took = fixed
-    ? roughDuration(e.minMs)
-    : `${roughDuration(e.minMs)} to ${roughDuration(e.maxMs)}`
-  const noun = fixed && e.minBoards === 1 ? 'board' : 'boards'
-  const share = Math.min(99, Math.max(1, Math.round(e.win * 100)))
-  return `Careful play clears about ${share}% of these boards. Expect about ${boards} ${noun} played (${took}).`
 }

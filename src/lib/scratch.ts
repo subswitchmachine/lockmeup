@@ -1,5 +1,3 @@
-import { roughDuration } from './time'
-
 /**
  * Scratch card: a pool image under a coating, with marks hidden at random
  * spots. Every ticket hides the same number of marks. On a winning ticket they
@@ -370,19 +368,4 @@ export function scratchEstimate(d: ScratchRanges): {
     minMs: lo * perWin * 1000,
     maxMs: hi * perWin * 1000,
   }
-}
-
-const count = (x: number) => x.toLocaleString('en-US')
-
-/** The editor's line on what a draft's settings mean in tickets and time. */
-export function describeScratch(d: ScratchRanges): string {
-  const e = scratchEstimate(d)
-  const fixed = e.minTickets === e.maxTickets
-  const tickets = fixed ? count(e.minTickets) : `${count(e.minTickets)}–${count(e.maxTickets)}`
-  const took = fixed
-    ? roughDuration(e.minMs)
-    : `${roughDuration(e.minMs)} to ${roughDuration(e.maxMs)}`
-  const noun = fixed && e.minTickets === 1 ? 'ticket' : 'tickets'
-  if (e.oneIn === 1) return `Every ticket wins: ${tickets} ${noun} (about ${took}).`
-  return `1 ticket in ${e.oneIn} wins. Expect about ${tickets} ${noun} (${took}).`
 }

@@ -14,7 +14,6 @@ import {
   clampOneIn,
   clampScratchWins,
   clearedShare,
-  describeScratch,
   isTicket,
   markFound,
   newGrid,
@@ -307,17 +306,6 @@ describe('the estimate', () => {
     const twice = scratchEstimate({ ...draft, minWins: 2, maxWins: 2, oneIn: 1 }).minMs
     expect(twice).toBe(sure * 2)
     expect(sure).toBeGreaterThan(SCRATCH_WIN_MS + SCRATCH_SHOWCASE_MS)
-  })
-
-  it('says it in a line', () => {
-    expect(describeScratch(draft)).toBe('1 ticket in 3 wins. Expect about 9 tickets (71 sec).')
-    expect(describeScratch({ ...draft, minWins: 2, maxWins: 5, oneIn: 10 })).toBe(
-      '1 ticket in 10 wins. Expect about 20–50 tickets (2 min to 5 min).',
-    )
-    expect(describeScratch({ ...draft, oneIn: 1 })).toBe('Every ticket wins: 3 tickets (about 35 sec).')
-    expect(describeScratch({ ...draft, minWins: 1, maxWins: 1, oneIn: 1 })).toBe(
-      'Every ticket wins: 1 ticket (about 12 sec).',
-    )
   })
 
   it('sums a task up for the flow builder and the session log', () => {

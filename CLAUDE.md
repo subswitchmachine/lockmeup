@@ -43,6 +43,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/savedDesigns.ts` | Named designs the user saved from the Saved… panel |
 | `src/lib/trustedTime.ts` | External time fetch to resist clock manipulation |
 | `src/lib/patchNotes.ts` | Patch notes entries and the seen flag (localStorage) |
+| `src/lib/estimate.ts` | The time estimate every task editor shows: `estimateTask()` for any draft, and the rules of thumb for the tasks of skill |
 | `src/lib/puzzleImages.ts` | Registry of bundled images used by puzzle tasks |
 | `src/lib/slots.ts` | Slot machine odds, spin results and wheel geometry |
 | `src/lib/wheel.ts` | Wheel of fortune: building a wheel, drawing spins, totals, geometry, the editor's estimate |
@@ -264,6 +265,15 @@ The design is saved by `useFlowDesign` on every change and restored at mount:
 - A lock never reads the saved design: it runs from the `TaskSpec[]` in its own record
 
 The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBoundingClientRect()` at open time — this is intentional to prevent clipping at the bottom of the viewport.
+
+### Task editor
+
+`TaskEditor` shows the same three things for every task, round the task's own fields:
+- **The description** (`KIND_DESC`), under the title: one brief line on how the task is played, and nothing else. What a setting does belongs in that setting's label; how progress is saved, what a reload does and how the task works inside don't belong in the editor at all
+- **The time estimate**, under the fields and above the buttons, so it stays in view while the fields scroll. `TaskEditor` renders it itself from `estimateTask(draft)` in `src/lib/estimate.ts`, so a task's fields never word an estimate of their own. It is left out while the draft can't be saved
+- An estimate is `exact` (a wait: the time it is set to), `least` (hold, hold still, tap, sequence: a flawless run, which a slip adds to) or `about` (everything else: a typical run). `minMs` and `maxMs` are the ends of the settings' ranges, and `estimateText()` words them the same way for every task
+- A task of chance (slot machine, wheel, blackjack, scratch card, minesweeper, pig) keeps the maths of its estimate in its own module (`slotsEstimate`, `estimateWheel` and so on) and adds a `detail`: the plays to expect and the odds. The other tasks go by rules of thumb, which are constants at the top of `estimate.ts`
+- A new task kind needs a case in `estimateTask()` and a line in `KIND_DESC`. Drafts arrive through share codes, so an estimate must stay finite whatever a draft holds
 
 ### Shared images
 

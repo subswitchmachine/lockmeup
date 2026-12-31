@@ -1,5 +1,3 @@
-import { roughDuration } from './time'
-
 /**
  * Pig: a dice game of pushing your luck. Every roll of 2 to 6 goes into the
  * pot. Banking moves the pot to the score and ends the turn; a 1 empties the
@@ -222,17 +220,4 @@ export function pigEstimate(d: PigRanges): {
     minMs: lo * perWin * 1000,
     maxMs: hi * perWin * 1000,
   }
-}
-
-/** The editor's line on what a draft's settings mean in rounds and time. */
-export function describePig(d: PigRanges): string {
-  const e = pigEstimate(d)
-  const fixed = e.minRounds === e.maxRounds
-  const rounds = fixed ? String(e.minRounds) : `${e.minRounds}–${e.maxRounds}`
-  const took = fixed
-    ? roughDuration(e.minMs)
-    : `${roughDuration(e.minMs)} to ${roughDuration(e.maxMs)}`
-  const noun = fixed && e.minRounds === 1 ? 'round' : 'rounds'
-  const share = Math.min(99, Math.max(1, Math.round(e.win * 100)))
-  return `A round asks for ${e.target} points in ${e.turns} turns, which the best play manages about ${share}% of the time. Expect about ${rounds} ${noun} played (${took}).`
 }

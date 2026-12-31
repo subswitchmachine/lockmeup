@@ -1,5 +1,4 @@
 import { seeded, shuffle } from './random'
-import { roughDuration } from './time'
 
 /**
  * Game maths for the blackjack task, kept free of React so it can be unit
@@ -481,16 +480,4 @@ export function blackjackEstimate(d: BlackjackRanges): {
     minHands: expectedHands(lo, odds, loss),
     maxHands: expectedHands(hi, odds, loss),
   }
-}
-
-const count = (x: number) => Math.max(1, Math.round(x)).toLocaleString('en-US')
-
-/** The editor's line on what a draft's settings mean in hands and time. */
-export function describeBlackjack(d: BlackjackRanges): string {
-  const e = blackjackEstimate(d)
-  const time = (hands: number) => roughDuration(Math.round(hands) * BJ_SECONDS_PER_HAND * 1000)
-  const fixed = count(e.minHands) === count(e.maxHands)
-  const hands = fixed ? count(e.minHands) : `${count(e.minHands)}–${count(e.maxHands)}`
-  const took = fixed ? time(e.minHands) : `${time(e.minHands)} to ${time(e.maxHands)}`
-  return `Played well, about ${Math.round(e.winRate * 100)}% of hands are won. Expect about ${hands} hands (${took}).`
 }

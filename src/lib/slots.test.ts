@@ -7,7 +7,6 @@ import {
   SLOT_WHEELS,
   clampFaces,
   classifySpin,
-  describeSlotsOdds,
   faceImage,
   lastWheelDecides,
   restingFaces,
@@ -263,19 +262,5 @@ describe('slotsEstimate', () => {
     const e = slotsEstimate({ minFaces: 1, maxFaces: 500, minJackpots: 1, maxJackpots: 1 })
     expect(e.minOdds).toBe(SLOT_MIN_FACES ** 3)
     expect(e.maxOdds).toBe(SLOT_MAX_FACES ** 3)
-  })
-})
-
-describe('describeSlotsOdds', () => {
-  it('states fixed odds, spins and time', () => {
-    expect(describeSlotsOdds({ minFaces: 5, maxFaces: 5, minJackpots: 1, maxJackpots: 1 })).toBe(
-      'Jackpot odds: 1 in 125 per spin. Expect about 125 spins (6 min).',
-    )
-  })
-
-  it('states ranges when either setting is random', () => {
-    expect(describeSlotsOdds({ minFaces: 5, maxFaces: 10, minJackpots: 1, maxJackpots: 3 })).toBe(
-      'Jackpot odds: 1 in 125 to 1 in 1,000 per spin. Expect about 125–3,000 spins (6 min to 2.5 h).',
-    )
   })
 })

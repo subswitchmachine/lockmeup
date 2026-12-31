@@ -22,6 +22,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-31-estimate',
+    date: '31 December 2026',
+    changes: [
+      {
+        title: 'A time estimate in every task editor',
+        detail:
+          'Every task editor now shows an estimated time under its settings, worded the same way for every task, and it follows the settings as you change them. A wait shows the time it is set to. Hold, hold still, tap and sequence show the least they can take, since a slip adds to it. The puzzles and games show a typical run, as a spread when a setting is a random range. The games of chance also say what the time is made of: the spins, hands, tickets, boards or rounds to expect, and the odds.',
+      },
+    ],
+  },
+  {
     id: '2026-12-31-blackjack',
     date: '31 December 2026',
     changes: [

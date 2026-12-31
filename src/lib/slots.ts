@@ -1,5 +1,4 @@
 import { randInt } from './random'
-import { roughDuration } from './time'
 
 /**
  * Game maths for the slot machine task, kept free of React so it can be unit
@@ -176,20 +175,4 @@ export function slotsEstimate(d: SlotRanges): {
   const minJackpots = Math.max(1, Math.min(d.minJackpots, d.maxJackpots))
   const maxJackpots = Math.max(1, d.minJackpots, d.maxJackpots)
   return { minOdds, maxOdds, minSpins: minOdds * minJackpots, maxSpins: maxOdds * maxJackpots }
-}
-
-const count = (x: number) => x.toLocaleString('en-US')
-
-/** The editor's line on what a draft's settings mean in odds, spins and time. */
-export function describeSlotsOdds(d: SlotRanges): string {
-  const e = slotsEstimate(d)
-  const time = (spins: number) => roughDuration(spins * SLOT_SECONDS_PER_SPIN * 1000)
-  const odds =
-    e.minOdds === e.maxOdds
-      ? `1 in ${count(e.minOdds)}`
-      : `1 in ${count(e.minOdds)} to 1 in ${count(e.maxOdds)}`
-  const fixed = e.minSpins === e.maxSpins
-  const spins = fixed ? count(e.minSpins) : `${count(e.minSpins)}–${count(e.maxSpins)}`
-  const took = fixed ? time(e.minSpins) : `${time(e.minSpins)} to ${time(e.maxSpins)}`
-  return `Jackpot odds: ${odds} per spin. Expect about ${spins} spins (${took}).`
 }

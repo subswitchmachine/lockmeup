@@ -57,3 +57,16 @@ export function roughDuration(ms: number): string {
   const days = hours / 24
   return `${days < 10 ? one(days) : Math.round(days)} days`
 }
+
+/**
+ * A spread of durations, each to one rough figure: "6 min" when both ends come
+ * to the same, "30–60 sec" when they share a unit, "6 min to 2.5 h" otherwise.
+ */
+export function roughRange(minMs: number, maxMs: number): string {
+  const lo = roughDuration(Math.min(minMs, maxMs))
+  const hi = roughDuration(Math.max(minMs, maxMs))
+  if (lo === hi) return lo
+  const [from, fromUnit] = lo.split(' ')
+  const [to, toUnit] = hi.split(' ')
+  return fromUnit === toUnit ? `${from}–${to} ${fromUnit}` : `${lo} to ${hi}`
+}

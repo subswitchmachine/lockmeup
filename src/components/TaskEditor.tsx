@@ -23,12 +23,12 @@ import {
   RangeInputs,
   UnitSelect,
 } from './flowControls'
+import { estimateTask, estimateText } from '../lib/estimate'
 import { flushPendingEdits } from '../lib/flowUtils'
 import {
   BJ_DECK_OPTIONS,
   BJ_MAX_WINS,
   clampDecks,
-  describeBlackjack,
   lossMode,
 } from '../lib/blackjack'
 import {
@@ -41,7 +41,6 @@ import {
   SCRATCH_SPEED_LABEL,
   clampMarks,
   clampOneIn,
-  describeScratch,
   scratchCoin,
   scratchSpeed,
 } from '../lib/scratch'
@@ -59,7 +58,6 @@ import {
   MINES_SIZES,
   MINES_SIZE_LABEL,
   clampLives,
-  describeMines,
   minesDensity,
   minesLayout,
   minesSize,
@@ -71,12 +69,11 @@ import {
   PIG_MAX_ROUNDS,
   PIG_TURN_OPTIONS,
   clampTurns,
-  describePig,
   pigDifficulty,
   pigTarget,
 } from '../lib/pig'
 import { ROTATE_SIZE_OPTIONS, clampRotateSize } from '../lib/rotate'
-import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
+import { SLOT_FACE_OPTIONS, clampFaces } from '../lib/slots'
 import {
   WHEEL_MAX_SEGMENTS,
   WHEEL_MAX_SPINS,
@@ -84,7 +81,6 @@ import {
   WHEEL_PRESETS,
   buildWheel,
   clampMultiplier,
-  describeWheel,
   multiplierLabel,
   newWheelRow,
   wedgeCount,
@@ -116,26 +112,27 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   maze: 'Fog maze',
 }
 
+/** How each task is played, in a line. The settings below speak for themselves. */
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
-  jigsaw: 'Reassemble a scrambled photo into the complete image, with an optional rotate-the-pieces twist.',
-  sliding: 'Slide tiles on a grid to restore the original photo.',
-  memory: 'Flip pairs of tiles to find every matching set.',
-  typing: 'Type a phrase a set number of times.',
-  wait: 'Simply wait out a timer before proceeding.',
-  hold: 'Keep a moving circle inside a target zone for the set duration.',
-  focus: 'Stay completely still — the webcam watches for movement.',
-  tap: 'Tap a button on cue; miss the window and progress resets.',
-  sequence: 'Watch tiles light up in a sequence, then reproduce it.',
+  jigsaw: 'Put the pieces of a scrambled photo back together.',
+  sliding: 'Slide the tiles on a grid to restore the photo.',
+  memory: 'Flip tiles two at a time to find every matching pair.',
+  typing: 'Type a line a set number of times.',
+  wait: 'Wait out a timer.',
+  hold: 'Press and hold a drifting circle, keeping the pointer on it.',
+  focus: 'Stay still while the webcam watches for movement.',
+  tap: 'Tap a button each time it appears, before its window closes.',
+  sequence: 'Watch tiles light up in order, then tap them back in the same order.',
   steady: 'Trace a path from start to end without touching the walls.',
-  slots: 'Spin three wheels of images until three keys line up. Pure luck.',
-  wheel: 'Spin a wheel a set number of times, then wait out the time it gives you.',
-  blackjack: 'Play blackjack against the dealer until you have won enough hands.',
-  scratch: 'Scratch tickets to find their hidden marks until enough of them have won.',
-  mines: 'Open every square that hides no mine, using the numbers to work out where the mines are.',
-  rotate: 'Turn the tiles of a cut-up photo until every one is the right way up.',
-  lights: 'Put out every light on a grid, where each press also switches the lights next to it.',
-  pig: 'Roll a die to build up a pot, and bank it before a 1 wipes it out. Reach the target before the turns run out.',
-  maze: 'Find the way out of a maze hidden in fog, where only the passages next to you can be seen.',
+  slots: 'Spin three wheels until three keys line up. Pure luck.',
+  wheel: 'Spin a wheel, then wait out the time it gives you.',
+  blackjack: 'Win hands of blackjack against the dealer. Hit, stand or double: a double counts twice.',
+  scratch: 'Scratch tickets to find their marks. All keys wins a ticket; a cross loses it.',
+  mines: 'Open every square that hides no mine. A number counts the mines around its square.',
+  rotate: 'Tap the tiles of a cut-up photo to turn them until every one is upright.',
+  lights: 'Put out every light. Pressing one switches it and the lights next to it.',
+  pig: 'Roll a die to build a pot, and bank it before a 1 empties it. Reach the target before the turns run out.',
+  maze: 'Find the way out of a maze hidden in fog. Any keys must be picked up first.',
 }
 
 interface TaskEditorProps {
@@ -177,6 +174,10 @@ export function TaskEditor({ initial, title, onSave, onCancel }: TaskEditorProps
     onSave(draftRef.current)
   }
 
+  const valid = isValid(draft)
+  // Kept between renders: the wheel's estimate plays the wheel a few thousand times.
+  const estimate = useMemo(() => (valid ? estimateTask(draft) : null), [draft, valid])
+
   return (
     <div className="modal-backdrop" onClick={onCancel}>
       <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -185,11 +186,18 @@ export function TaskEditor({ initial, title, onSave, onCancel }: TaskEditorProps
         <div className="modal-body">
           <Fields draft={draft} onChange={setDraft} />
         </div>
+        {estimate && (
+          <p className="modal-estimate">
+            <span className="modal-estimate-label">Estimated time</span>
+            <strong className="modal-estimate-time">{estimateText(estimate)}</strong>
+            {estimate.detail && <span className="modal-estimate-detail">{estimate.detail}</span>}
+          </p>
+        )}
         <div className="modal-actions">
           <button type="button" onClick={onCancel}>
             Cancel
           </button>
-          <button type="button" className="primary" disabled={!isValid(draft)} onClick={handleSave}>
+          <button type="button" className="primary" disabled={!valid} onClick={handleSave}>
             Save
           </button>
         </div>
@@ -747,10 +755,6 @@ function Fields({
             setMin={(v) => onChange({ ...draft, minFaces: v, maxFaces: Math.max(v, maxFaces) })}
             setMax={(v) => onChange({ ...draft, minFaces: Math.min(v, minFaces), maxFaces: v })}
           />
-          <p className="modal-note">
-            {describeSlotsOdds(draft)} One face on each wheel is the key, and the rest are images.
-            These are averages: it is pure luck, so an unlucky run can take several times longer.
-          </p>
         </>
       )
     }
@@ -801,11 +805,6 @@ function Fields({
               onChange={(v) => onChange({ ...draft, decks: v })}
             />
           </Row>
-          <p className="modal-note">
-            {describeBlackjack(draft)} Hit, stand or double: a double counts twice, win or lose,
-            and a push counts for nothing. These are averages for sound play, so a run of bad cards
-            or bad calls can take several times longer.
-          </p>
         </>
       )
     }
@@ -874,14 +873,6 @@ function Fields({
               ))}
             </select>
           </Row>
-          <p className="modal-note">
-            {describeScratch(draft)}{' '}
-            {marks === 1
-              ? 'Every ticket hides one mark somewhere under its coating: a key on a winning ticket, a cross on a losing one.'
-              : `Every ticket hides ${marks} marks under its coating. On a winning ticket all are keys; on a losing ticket one is a cross. A ticket is settled when the cross turns up or every key is found.`}{' '}
-            {scratchSpeed(draft.speed) !== 'none' &&
-              'With a speed limit the coin moves at its own pace, however fast the finger does.'}
-          </p>
         </>
       )
     }
@@ -890,7 +881,6 @@ function Fields({
       const size = minesSize(draft.size)
       const density = minesDensity(draft.density)
       const lives = clampLives(draft.lives)
-      const layout = minesLayout(size, density)
       return (
         <>
           <CountField
@@ -941,14 +931,6 @@ function Fields({
               onChange={(v) => onChange({ ...draft, lives: v })}
             />
           </Row>
-          <p className="modal-note">
-            {describeMines(draft)} A board has {layout.mines} mines among{' '}
-            {layout.cols * layout.rows} squares and starts with an area already open.{' '}
-            {lives === 0
-              ? 'The first mine hit loses the board, and a new one is dealt.'
-              : `A board is lost at mine number ${lives + 1}, and a new one is dealt.`}{' '}
-            Some boards can't be finished without a guess, so even careful play loses a few.
-          </p>
         </>
       )
     }
@@ -979,10 +961,6 @@ function Fields({
               Mark the top of hard-to-read tiles
             </label>
           </Row>
-          <p className="modal-note">
-            The photo is cut into square tiles, each turned at random. A tap turns a tile a quarter
-            turn clockwise. The long side gets as many tiles as the photo's shape calls for.
-          </p>
         </>
       )
     case 'lights':
@@ -1023,13 +1001,6 @@ function Fields({
               onChange({ ...draft, minPresses: Math.min(v, draft.minPresses), maxPresses: v })
             }
           />
-          <p className="modal-note">
-            A grid of lights covers the photo. Pressing a light switches it and the ones above,
-            below and beside it, and the photo shows where a light is out. The puzzle is made by
-            pressing that many lights on a dark board, so it can always be solved, in as many
-            presses or fewer. More presses make it harder; a board is scrambled by at most half
-            its lights.
-          </p>
         </>
       )
     case 'pig': {
@@ -1074,13 +1045,6 @@ function Fields({
               ))}
             </select>
           </Row>
-          <p className="modal-note">
-            Every roll of 2 to 6 goes into the pot. Banking moves the pot to the score and ends the
-            turn; a 1 empties the pot and ends the turn too. A round is won once the score and the
-            pot together reach the target, and lost when the turns run out first. {describePig(draft)}{' '}
-            A photo behind the table clears as the points come in. Every roll is fixed before it
-            is shown, so reloading the page doesn't roll again.
-          </p>
         </>
       )
     }
@@ -1124,13 +1088,6 @@ function Fields({
               Hide again what is out of sight
             </label>
           </Row>
-          <p className="modal-note">
-            A maze lies over the photo, hidden in fog. Only the passages within two steps can be
-            seen, and the photo shows wherever the fog has lifted. Move with the arrow keys, the
-            buttons under the maze, or a swipe over the maze on a touch screen. With keys, the way
-            out stays locked until every one has been picked up. With the fog closing in, the maze
-            has to be remembered: only what is in sight stays clear.
-          </p>
         </>
       )
   }
@@ -1151,10 +1108,6 @@ function WheelFields({
   const count = wedgeCount(rows)
   const problem = wheelProblem(rows)
   const wheel = useMemo(() => buildWheel(rows, blind), [rows, blind])
-  const estimate = useMemo(
-    () => describeWheel({ segments: rows, minSpins, maxSpins, cap }),
-    [rows, minSpins, maxSpins, cap],
-  )
 
   const setRows = (segments: WheelSegmentDraft[]) => onChange({ ...draft, segments })
   const setRow = (i: number, patch: Partial<WheelSegmentDraft>) =>
@@ -1277,10 +1230,6 @@ function WheelFields({
         </div>
       </div>
       {problem && <p className="modal-validation">{problem}</p>}
-      <p className="modal-note">
-        {estimate} Multipliers apply once, to the final total. Every spin is decided when you
-        lock, so the wheel can't be spun again for a better result.
-      </p>
       <ModalSection label="Options" />
       <Row label="Blind wheel">
         <label className="modal-checkbox">
