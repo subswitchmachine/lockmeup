@@ -50,6 +50,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/scratch.ts` | Scratch card: drawing a ticket, the grid that records what is scratched off, finding marks, the coin's speed limit, the editor's estimate |
 | `src/lib/mines.ts` | Minesweeper: dealing a board, opening and flagging squares, where a board stands, reading a saved play, the editor's estimate |
 | `src/lib/rotate.ts` | Rotate the tiles: the grid for an image, the starting turns, reading saved turns |
+| `src/lib/lights.ts` | Lights out: the grid for an image, pressing a light, scrambling a puzzle, reading saved lights |
 | `src/lib/flatTiles.ts` | Finds the near-uniform tiles of an image, for the sliding and rotate puzzles' hints |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
@@ -113,7 +114,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles) reports its own elapsed time to
+across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles, lights out) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -210,6 +211,14 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - A tile's label must not say whether it is upright: that would solve the puzzle for anyone who reads it
 - With the assist on, a near-uniform tile (`detectFlatTiles`, shared with the sliding puzzle) carries an arrow that points up when it is upright
 
+### Lights out
+
+`LightsTask` covers an image with a grid of lights; pressing one switches it and the lights above, below and beside it, and the puzzle is solved once every light is out. A tile shows its part of the image only while its light is out. The helpers live in `src/lib/lights.ts`:
+- The grid comes from the image when the task runs, like the rotate puzzle's: `size` tiles on the shorter side (3–8), up to 12 on the longer (`lightsGrid`)
+- **A puzzle is made by pressing lights on a dark board** (`scrambleLights`), so it can always be solved, in as many presses or fewer. The spec's `presses` is the difficulty: how many different lights are pressed. It is held to half the board's lights (`maxScramble`), because pressing every light is one fixed pattern, not a random one. On some boards a set of presses cancels out, so a scramble that comes out dark is drawn again
+- The presses that made the puzzle are shown as "can be done in N", and hidden by hide-random when the count was a range
+- Nothing is hidden, so there is no save-then-show here. The progress saved after every press is `{ cols, rows, lit, goal, taken, wallStart }`; lights saved for another grid are ignored
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -230,7 +239,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, rotate the tiles, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, rotate the tiles, lights out, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 

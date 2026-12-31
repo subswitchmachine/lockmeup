@@ -2248,6 +2248,67 @@
   text-shadow: 0 0 3px #000, 0 0 6px #000;
 }
 
+/* ---- Lights out task ---- */
+/* On the sliding puzzle's board, under a line that says how it stands. */
+.lights {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.lights-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 22px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.lights-score {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lights-count {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.lights-tile {
+  overflow: hidden;
+  /* A tap is a tap: no double-tap zoom on a run of quick presses. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The light over a tile. On, it hides the tile's part of the image. */
+.lights-lamp {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, #fffbe0 0%, #ffdf6b 38%, #f2a81d 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 70, 0, 0.35),
+    inset 0 -6px 12px rgba(160, 90, 0, 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.lights-tile.lit .lights-lamp {
+  opacity: 1;
+}
+
+.lights-tile:active .lights-lamp {
+  filter: brightness(0.9);
+}
+
 /* ---- Wheel of fortune task ---- */
 .wheel {
   position: relative;

@@ -390,6 +390,43 @@ describe('TaskRunner', () => {
     })
   })
 
+  it('renders lights out, hides its presses when they were random, and logs it when solved', async () => {
+    const onTaskComplete = vi.fn()
+    // An image that loads as soon as it is given a source.
+    class LoadedImage {
+      onload: (() => void) | null = null
+      naturalWidth = 100
+      naturalHeight = 100
+      set src(_url: string) {
+        queueMicrotask(() => this.onload?.())
+      }
+    }
+    vi.stubGlobal('Image', LoadedImage)
+    // One press of the top left corner away from solved.
+    const saved = { cols: 3, rows: 3, lit: [1, 1, 0, 1, 0, 0, 0, 0, 0], goal: 4, taken: 2, wallStart: 0 }
+    vi.mocked(loadTaskProgress).mockResolvedValue(saved)
+    const lights: TaskSpec = { kind: 'lights', imageId: 'a', size: 3, presses: 4, random: true }
+    const hidden: LockMeta = { ...lock([lights]), options: { ...baseOptions, hideMode: 'hide-random' } }
+    render(<TaskRunner meta={hidden} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    await settle()
+    expect(screen.getByText('2 presses')).toBeTruthy()
+    expect(screen.queryByText(/can be done in/)).toBeNull()
+    cleanup()
+    render(<TaskRunner meta={lock([lights])} now={0} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    expect(screen.getByText('can be done in 4')).toBeTruthy()
+    const tiles = document.querySelectorAll<HTMLButtonElement>('.lights-tile')
+    expect(tiles).toHaveLength(9)
+    fireEvent.click(tiles[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    vi.unstubAllGlobals()
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'lights',
+      durationMs: expect.any(Number),
+      errors: 0,
+    })
+  })
+
   const wheel: TaskSpec = {
     kind: 'wheel',
     segments: [

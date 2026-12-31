@@ -46,6 +46,12 @@ import {
   scratchSpeed,
 } from '../lib/scratch'
 import {
+  LIGHTS_MAX_PRESSES,
+  LIGHTS_SIZE_OPTIONS,
+  clampLightsSize,
+  clampPresses,
+} from '../lib/lights'
+import {
   MINES_DENSITIES,
   MINES_DENSITY_LABEL,
   MINES_LIFE_OPTIONS,
@@ -94,6 +100,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   scratch: 'Scratch card',
   mines: 'Minesweeper',
   rotate: 'Rotate the tiles',
+  lights: 'Lights out',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -113,6 +120,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   scratch: 'Scratch tickets to find their hidden marks until enough of them have won.',
   mines: 'Open every square that hides no mine, using the numbers to work out where the mines are.',
   rotate: 'Turn the tiles of a cut-up photo until every one is the right way up.',
+  lights: 'Put out every light on a grid, where each press also switches the lights next to it.',
 }
 
 interface TaskEditorProps {
@@ -959,6 +967,53 @@ function Fields({
           <p className="modal-note">
             The photo is cut into square tiles, each turned at random. A tap turns a tile a quarter
             turn clockwise. The long side gets as many tiles as the photo's shape calls for.
+          </p>
+        </>
+      )
+    case 'lights':
+      return (
+        <>
+          <CountField
+            label="Tiles per short side"
+            options={LIGHTS_SIZE_OPTIONS}
+            random={draft.random}
+            // A draft from a share code may carry a size the list doesn't offer.
+            min={clampLightsSize(draft.minSize)}
+            max={clampLightsSize(draft.maxSize)}
+            setRandom={(r) =>
+              onChange({ ...draft, random: r, maxSize: r ? draft.maxSize : draft.minSize })
+            }
+            setSingle={(v) => onChange({ ...draft, minSize: v, maxSize: v })}
+            setMin={(v) => onChange({ ...draft, minSize: v, maxSize: Math.max(v, draft.maxSize) })}
+            setMax={(v) => onChange({ ...draft, minSize: Math.min(v, draft.minSize), maxSize: v })}
+          />
+          <CountField
+            label="Presses to scramble"
+            limit={LIGHTS_MAX_PRESSES}
+            random={draft.pressesRandom}
+            min={clampPresses(draft.minPresses)}
+            max={clampPresses(draft.maxPresses)}
+            setRandom={(r) =>
+              onChange({
+                ...draft,
+                pressesRandom: r,
+                maxPresses: r ? draft.maxPresses : draft.minPresses,
+              })
+            }
+            setSingle={(v) => onChange({ ...draft, minPresses: v, maxPresses: v })}
+            setMin={(v) =>
+              onChange({ ...draft, minPresses: v, maxPresses: Math.max(v, draft.maxPresses) })
+            }
+            setMax={(v) =>
+              onChange({ ...draft, minPresses: Math.min(v, draft.minPresses), maxPresses: v })
+            }
+          />
+          <p className="modal-note">
+            A grid of lights covers the photo. Pressing a light switches it and the ones above,
+            below and beside it, and the photo shows where a light is out. The puzzle is made by
+            pressing that many lights on a dark board, so it can always be solved, in as many
+            presses or fewer. More presses make it harder; a board is scrambled by at most half
+            its lights.
           </p>
         </>
       )

@@ -15,6 +15,7 @@ import { BlackjackTask } from './BlackjackTask'
 import { ScratchTask } from './ScratchTask'
 import { MinesTask } from './MinesTask'
 import { RotateTask } from './RotateTask'
+import { LightsTask } from './LightsTask'
 import { TimedWait } from './TimedWait'
 import { WheelTask } from './WheelTask'
 
@@ -332,6 +333,21 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             imageId={current.imageId}
             size={current.size}
             assist={current.assist}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
+            onComplete={(errors, elapsedMs) => finish(errors, {}, elapsedMs)}
+          />
+        </div>
+      )
+    case 'lights':
+      return (
+        <div className="task-runner">
+          <LightsTask
+            key={key}
+            imageId={current.imageId}
+            size={current.size}
+            presses={current.presses}
+            hideTarget={shouldHideTimer(current.random)}
             persistKey={persistKey}
             nextLabel={nextLabel}
             onComplete={(errors, elapsedMs) => finish(errors, {}, elapsedMs)}

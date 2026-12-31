@@ -222,6 +222,30 @@ describe('TaskEditor', () => {
     expect(screen.getByDisplayValue('12')).toBeTruthy()
   })
 
+  it('saves the tiles and the presses of a lights out puzzle', () => {
+    const onSave = vi.fn()
+    render(<TaskEditor initial={newDraft('lights')} onSave={onSave} onCancel={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Lights out' })).toBeTruthy()
+    expect(screen.getByText(/it can always be solved, in as many\s+presses or fewer/)).toBeTruthy()
+    fireEvent.change(screen.getByDisplayValue('4'), { target: { value: '5' } })
+    fireEvent.change(screen.getByDisplayValue('6'), { target: { value: '9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      kind: 'lights',
+      minSize: 5,
+      maxSize: 5,
+      minPresses: 9,
+      maxPresses: 9,
+    })
+  })
+
+  it('shows lights out values a share code brought in as ones it offers', () => {
+    const draft = { ...newDraft('lights'), minSize: 40, maxSize: 40, minPresses: 900, maxPresses: 900 } as TaskDraft
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByDisplayValue('8')).toBeTruthy()
+    expect(screen.getByDisplayValue('48')).toBeTruthy()
+  })
+
   it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
     const { container } = render(
       <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,

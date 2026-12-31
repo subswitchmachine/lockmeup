@@ -179,6 +179,12 @@ describe('specSummary', () => {
     expect(specSummary({ kind: 'rotate', imageId: 'a', size: 5, assist: true })).toBe('5 tiles/side')
   })
 
+  it('renders lights out as its tiles per side and its presses', () => {
+    const spec: TaskSpec = { kind: 'lights', imageId: 'a', size: 4, presses: 6, random: false }
+    expect(specSummary(spec)).toBe('4 tiles/side · 6 presses')
+    expect(specSummary({ ...spec, presses: 1 })).toBe('4 tiles/side · 1 press')
+  })
+
   it('renders blackjack as wins, decks and what a loss costs', () => {
     const spec: TaskSpec = { kind: 'blackjack', imageIds: ['a'], wins: 3, random: false, decks: 6, onLoss: 'none' }
     expect(specSummary(spec)).toBe('3 wins · 6 decks')

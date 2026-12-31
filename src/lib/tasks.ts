@@ -6,6 +6,7 @@ import {
   lossMode,
   type BlackjackLoss,
 } from './blackjack'
+import { clampLightsSize, clampPresses } from './lights'
 import {
   MINES_IMAGES,
   clampBoards,
@@ -269,6 +270,16 @@ export type TaskSpec =
     }
   // The grid is worked out from the image when the task runs, as for `sliding`.
   | { kind: 'rotate'; imageId: string; size: number; assist: boolean }
+  | {
+      kind: 'lights'
+      imageId: string
+      /** Tiles on the image's shorter side; the grid is worked out when the task runs. */
+      size: number
+      /** Presses the puzzle is scrambled by: it can be solved in that many or fewer. */
+      presses: number
+      /** Whether `presses` was drawn from a range (drives hide-random). */
+      random: boolean
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -440,6 +451,15 @@ export type TaskDraft =
       lives: number
     }
   | { kind: 'rotate'; random: boolean; minSize: number; maxSize: number; assist: boolean }
+  | {
+      kind: 'lights'
+      random: boolean
+      minSize: number
+      maxSize: number
+      pressesRandom: boolean
+      minPresses: number
+      maxPresses: number
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -595,6 +615,16 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
       }
     case 'rotate':
       return { kind, random: false, minSize: 4, maxSize: 4, assist: true }
+    case 'lights':
+      return {
+        kind,
+        random: false,
+        minSize: 4,
+        maxSize: 4,
+        pressesRandom: false,
+        minPresses: 6,
+        maxPresses: 6,
+      }
   }
 }
 
@@ -961,6 +991,15 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         imageId: pickRandomImage(pools).id,
         size: clampRotateSize(randInt(draft.minSize, draft.maxSize)),
         assist: draft.assist,
+      }
+    case 'lights':
+      // Clamped here because a draft can arrive through a share code.
+      return {
+        kind: 'lights',
+        imageId: pickRandomImage(pools).id,
+        size: clampLightsSize(randInt(draft.minSize, draft.maxSize)),
+        presses: clampPresses(randInt(draft.minPresses, draft.maxPresses)),
+        random: draft.minPresses !== draft.maxPresses,
       }
   }
 }

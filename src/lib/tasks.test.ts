@@ -581,6 +581,67 @@ describe('draftToSpec', () => {
     if (small.kind === 'rotate') expect(small.size).toBe(2)
   })
 
+  it('resolves a lights out draft to an image, a size and its presses', () => {
+    const spec = draftToSpec(newDraft('lights'))
+    expect(spec.kind).toBe('lights')
+    if (spec.kind === 'lights') {
+      expect(spec.size).toBe(4)
+      expect(spec.presses).toBe(6)
+      expect(spec.random).toBe(false)
+      expect(typeof spec.imageId).toBe('string')
+    }
+  })
+
+  it('draws lights out size and presses from their ranges, and marks the presses random', () => {
+    const draft: TaskDraft = {
+      ...newDraft('lights'),
+      random: true,
+      minSize: 3,
+      maxSize: 5,
+      pressesRandom: true,
+      minPresses: 4,
+      maxPresses: 9,
+    }
+    for (let i = 0; i < 30; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'lights') {
+        expect(spec.size).toBeGreaterThanOrEqual(3)
+        expect(spec.size).toBeLessThanOrEqual(5)
+        expect(spec.presses).toBeGreaterThanOrEqual(4)
+        expect(spec.presses).toBeLessThanOrEqual(9)
+        expect(spec.random).toBe(true)
+      }
+    }
+    // A range of sizes alone doesn't make the presses random.
+    const sized = draftToSpec({ ...newDraft('lights'), random: true, minSize: 3, maxSize: 5 } as TaskDraft)
+    if (sized.kind === 'lights') expect(sized.random).toBe(false)
+  })
+
+  it('clamps lights out values a share code could carry', () => {
+    const big = draftToSpec({
+      ...newDraft('lights'),
+      minSize: 500,
+      maxSize: 500,
+      minPresses: 9999,
+      maxPresses: 9999,
+    } as TaskDraft)
+    if (big.kind === 'lights') {
+      expect(big.size).toBe(8)
+      expect(big.presses).toBe(48)
+    }
+    const small = draftToSpec({
+      ...newDraft('lights'),
+      minSize: 0,
+      maxSize: 0,
+      minPresses: 0,
+      maxPresses: 0,
+    } as TaskDraft)
+    if (small.kind === 'lights') {
+      expect(small.size).toBe(3)
+      expect(small.presses).toBe(1)
+    }
+  })
+
   it('resolves a wheel draft to its wedges and a landing for every spin', () => {
     const spec = draftToSpec(newDraft('wheel'))
     expect(spec.kind).toBe('wheel')

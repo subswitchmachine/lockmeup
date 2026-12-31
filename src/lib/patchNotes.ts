@@ -36,6 +36,11 @@ export const PATCH_NOTES: PatchNote[] = [
           'A photo is cut into square tiles and each one is turned at random. Tap a tile to turn it a quarter turn, until every tile is the right way up. You choose how many tiles there are, as a fixed number or a random range. Tiles too plain to read can carry a small arrow that points up when they are upright. Your progress is kept if the page reloads.',
       },
       {
+        title: 'New task: Lights out',
+        detail:
+          'A grid of lights covers a photo from your pools. Pressing a light switches it and the lights above, below and beside it, and the photo shows wherever a light is out. Put every light out to finish. You choose how many tiles there are and how many presses scramble the puzzle, each as a fixed number or a random range. More presses make it harder, and it can always be solved in as many presses as scrambled it, or fewer. Your progress is kept if the page reloads.',
+      },
+      {
         title: 'New task: Scratch card',
         detail:
           'Scratch the coating off tickets until a set number of them have won; the number can be a random range. Every ticket has an image from your pools underneath, and hides one or more marks at random spots. On a winning ticket every mark is a key; a losing ticket has one cross. A ticket is settled when the cross turns up or every key has been found, so you cannot tell a ticket by its first scratch. The image of a winning ticket is then shown large; the image of a losing ticket goes blurry. You choose how often a ticket wins, how many marks it hides and how big the coin is, and can limit how fast the coin moves. The task editor shows how many tickets to expect. A ticket is fixed before you see it, so reloading the page brings back the same ticket with what you had scratched off.',

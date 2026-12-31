@@ -26,6 +26,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   scratch: 'Scratch card',
   mines: 'Minesweeper',
   rotate: 'Rotate tiles',
+  lights: 'Lights out',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -83,6 +84,8 @@ export function specSummary(spec: TaskSpec): string {
       return minesSummary(`${spec.boards} ${spec.boards === 1 ? 'board' : 'boards'}`, spec)
     case 'rotate':
       return `${spec.size} tiles/side`
+    case 'lights':
+      return `${spec.size} tiles/side · ${spec.presses} ${spec.presses === 1 ? 'press' : 'presses'}`
   }
 }
 

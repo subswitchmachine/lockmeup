@@ -28,6 +28,7 @@ describe('KIND_LABEL', () => {
       'scratch',
       'mines',
       'rotate',
+      'lights',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -203,6 +204,23 @@ describe('summarize', () => {
     expect(summarize(newDraft('rotate'))).toBe('4 tiles/side')
     expect(summarize({ ...newDraft('rotate'), random: true, minSize: 3, maxSize: 6 } as TaskDraft)).toBe(
       '3–6 tiles/side',
+    )
+  })
+
+  it('summarises a lights out draft by its tiles per side and its presses', () => {
+    expect(summarize(newDraft('lights'))).toBe('4 tiles/side · 6 presses')
+    const draft: TaskDraft = {
+      ...newDraft('lights'),
+      random: true,
+      minSize: 3,
+      maxSize: 5,
+      pressesRandom: true,
+      minPresses: 2,
+      maxPresses: 8,
+    }
+    expect(summarize(draft)).toBe('3–5 tiles/side · 2–8 presses')
+    expect(summarize({ ...newDraft('lights'), minPresses: 1, maxPresses: 1 } as TaskDraft)).toBe(
+      '4 tiles/side · 1 press',
     )
   })
 
