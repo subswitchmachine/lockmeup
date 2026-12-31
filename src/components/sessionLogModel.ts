@@ -1,4 +1,5 @@
 import { minesSummary } from '../lib/mines'
+import { pigSummary } from '../lib/pig'
 import { scratchSummary } from '../lib/scratch'
 import type { TaskResult, TaskSpec } from '../lib/tasks'
 import { formatRemaining, formatShort } from '../lib/time'
@@ -27,6 +28,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   mines: 'Minesweeper',
   rotate: 'Rotate tiles',
   lights: 'Lights out',
+  pig: 'Pig',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -86,6 +88,8 @@ export function specSummary(spec: TaskSpec): string {
       return `${spec.size} tiles/side`
     case 'lights':
       return `${spec.size} tiles/side · ${spec.presses} ${spec.presses === 1 ? 'press' : 'presses'}`
+    case 'pig':
+      return pigSummary(`${spec.rounds} ${spec.rounds === 1 ? 'round' : 'rounds'}`, spec)
   }
 }
 
@@ -95,11 +99,13 @@ const counted = (n: number, one: string, many: string) =>
 /**
  * The log's last column for a result: its error count, or for a task with no
  * mistakes to make what it took instead: the spins of a slot machine or wheel
- * of fortune, the hands of a game of blackjack, the tickets of a scratch card.
+ * of fortune, the hands of a game of blackjack, the tickets of a scratch card,
+ * the rounds of a game of pig.
  */
 export function resultTally(result: TaskResult): string {
   if (result.hands !== undefined) return counted(result.hands, 'hand', 'hands')
   if (result.tickets !== undefined) return counted(result.tickets, 'ticket', 'tickets')
+  if (result.rounds !== undefined) return counted(result.rounds, 'round', 'rounds')
   if (result.spins === undefined) return String(result.errors)
   return counted(result.spins, 'spin', 'spins')
 }

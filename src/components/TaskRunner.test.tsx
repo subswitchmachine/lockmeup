@@ -427,6 +427,30 @@ describe('TaskRunner', () => {
     })
   })
 
+  it('renders pig, hides its rounds when they were random, and logs the rounds played', async () => {
+    const onTaskComplete = vi.fn()
+    // Two rounds behind it, one of them won, and the round on the table just won too.
+    const saved = { won: 1, played: 2, round: { score: 40, pot: 14, used: 2, last: 6 }, wallStart: 0 }
+    vi.mocked(loadTaskProgress).mockResolvedValue(saved)
+    const pig: TaskSpec = { kind: 'pig', imageIds: ['a'], rounds: 2, random: true, target: 53, turns: 5 }
+    const hidden: LockMeta = { ...lock([pig]), options: { ...baseOptions, hideMode: 'hide-random' } }
+    render(<TaskRunner meta={hidden} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    await settle()
+    expect(screen.getByText('Rounds 2')).toBeTruthy()
+    cleanup()
+    render(<TaskRunner meta={lock([pig])} now={0} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    expect(screen.getByText('Rounds 2 / 2')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Round won!')
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'pig',
+      durationMs: expect.any(Number),
+      errors: 0,
+      rounds: 3,
+    })
+  })
+
   const wheel: TaskSpec = {
     kind: 'wheel',
     segments: [

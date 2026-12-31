@@ -8,6 +8,7 @@ import {
   type TaskDraft,
 } from '../lib/tasks'
 import { minesLayout, minesSummary } from '../lib/mines'
+import { clampTurns, pigSummary, pigTarget } from '../lib/pig'
 import { scratchSummary } from '../lib/scratch'
 import { wedgeCount } from '../lib/wheel'
 
@@ -37,6 +38,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   mines: '💣 Minesweeper',
   rotate: '🔄 Rotate tiles',
   lights: '💡 Lights out',
+  pig: '🎲 Pig',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -135,6 +137,11 @@ export function summarize(d: TaskDraft): string {
         ' · ' +
         rng(d.minPresses, d.maxPresses, d.maxPresses === 1 ? 'press' : 'presses')
       )
+    case 'pig':
+      return pigSummary(rng(d.minRounds, d.maxRounds, d.maxRounds === 1 ? 'round' : 'rounds'), {
+        target: pigTarget(d.turns, d.difficulty),
+        turns: clampTurns(d.turns),
+      })
   }
 }
 

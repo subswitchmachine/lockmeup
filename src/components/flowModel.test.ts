@@ -29,6 +29,7 @@ describe('KIND_LABEL', () => {
       'mines',
       'rotate',
       'lights',
+      'pig',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -221,6 +222,23 @@ describe('summarize', () => {
     expect(summarize(draft)).toBe('3–5 tiles/side · 2–8 presses')
     expect(summarize({ ...newDraft('lights'), minPresses: 1, maxPresses: 1 } as TaskDraft)).toBe(
       '4 tiles/side · 1 press',
+    )
+  })
+
+  it('summarises a pig draft by its rounds and what a round asks for', () => {
+    expect(summarize(newDraft('pig'))).toBe('1 round · 53 points in 5 turns')
+    const draft = {
+      ...newDraft('pig'),
+      roundsRandom: true,
+      minRounds: 2,
+      maxRounds: 4,
+      turns: 8,
+      difficulty: 'hard',
+    } as TaskDraft
+    expect(summarize(draft)).toBe('2–4 rounds · 95 points in 8 turns')
+    // Turns a share code brought in are shown as the ones a lock would use.
+    expect(summarize({ ...newDraft('pig'), turns: 99 } as TaskDraft)).toBe(
+      '1 round · 96 points in 10 turns',
     )
   })
 

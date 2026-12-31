@@ -185,6 +185,12 @@ describe('specSummary', () => {
     expect(specSummary({ ...spec, presses: 1 })).toBe('4 tiles/side · 1 press')
   })
 
+  it('renders pig as its rounds and what a round asks for', () => {
+    const spec: TaskSpec = { kind: 'pig', imageIds: ['a'], rounds: 3, random: false, target: 53, turns: 5 }
+    expect(specSummary(spec)).toBe('3 rounds · 53 points in 5 turns')
+    expect(specSummary({ ...spec, rounds: 1 })).toBe('1 round · 53 points in 5 turns')
+  })
+
   it('renders blackjack as wins, decks and what a loss costs', () => {
     const spec: TaskSpec = { kind: 'blackjack', imageIds: ['a'], wins: 3, random: false, decks: 6, onLoss: 'none' }
     expect(specSummary(spec)).toBe('3 wins · 6 decks')
@@ -231,6 +237,11 @@ describe('resultTally', () => {
       '1,240 tickets',
     )
     expect(resultTally({ kind: 'scratch', durationMs: 1000, errors: 0, tickets: 1 })).toBe('1 ticket')
+  })
+
+  it('is the round count for pig', () => {
+    expect(resultTally({ kind: 'pig', durationMs: 1000, errors: 0, rounds: 12 })).toBe('12 rounds')
+    expect(resultTally({ kind: 'pig', durationMs: 1000, errors: 0, rounds: 1 })).toBe('1 round')
   })
 
   it('is the mines hit for minesweeper', () => {

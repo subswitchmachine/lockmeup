@@ -2309,6 +2309,322 @@
   filter: brightness(0.9);
 }
 
+/* ---- Pig task ---- */
+.pig {
+  position: relative;
+  align-self: stretch;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  container-type: size;
+}
+
+.pig-body {
+  /* The table is as wide as fits: across the stage, and (in its own shape) in
+     the height left by the header and the buttons. */
+  --pig-width: max(160px, min(100cqw, calc((100cqh - 92px) * 0.8), 440px));
+  width: var(--pig-width);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pig-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 22px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.pig-status.win {
+  color: var(--pass);
+  font-weight: 700;
+}
+
+.pig-status.loss {
+  color: var(--fail);
+  font-weight: 600;
+}
+
+.pig-count {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.pig-table {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #1d1519;
+  box-shadow: var(--shadow);
+  /* Everything on the table scales with it. */
+  font-size: calc(var(--pig-width) / 22);
+  color: #fff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.pig-table.win {
+  border-color: var(--pass);
+  box-shadow: 0 0 22px 3px color-mix(in srgb, var(--pass) 45%, transparent);
+}
+
+.pig-table.loss {
+  border-color: color-mix(in srgb, var(--fail) 60%, var(--border));
+}
+
+/* The image behind the table. `--veil` runs from 1 (nothing scored) to 0 (the
+   round is won): the image clears as the points come in. Scaled up a little
+   while it is blurred, so the blur's soft edge stays out of view. */
+.pig-table img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  pointer-events: none;
+  user-select: none;
+  filter: blur(calc(var(--veil) * 1.3em)) saturate(calc(1 - var(--veil) * 0.4));
+  transform: scale(calc(1 + var(--veil) * 0.14));
+  transition: filter 0.5s ease, transform 0.5s ease;
+}
+
+.pig-table.loss img {
+  filter: blur(1.3em) grayscale(1);
+  transform: scale(1.14);
+}
+
+.pig-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5% 6%;
+  background: rgba(22, 13, 16, 0.42);
+  transition: opacity 0.7s ease;
+}
+
+/* A round that is won lifts everything off its image. */
+.pig-table.win .pig-panel {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pig-turns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* One dot a turn: hollow once it is used, marked while it is being played. */
+.pig-pips {
+  display: flex;
+  gap: 0.45em;
+}
+
+.pig-pips i {
+  width: 0.7em;
+  height: 0.7em;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.pig-pips i.used {
+  background: none;
+  opacity: 0.5;
+}
+
+.pig-pips i.now {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.pig-die {
+  width: 34%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0.3em 0.5em rgba(0, 0, 0, 0.5));
+  animation: pig-land 0.28s ease-out;
+}
+
+.pig-die-body {
+  fill: #fdfbf7;
+  stroke: rgba(0, 0, 0, 0.2);
+  stroke-width: 2;
+}
+
+.pig-die-pip {
+  fill: #1d1519;
+}
+
+.pig-die.idle {
+  opacity: 0.55;
+  animation: none;
+}
+
+.pig-die.bust {
+  animation: pig-bust 0.45s ease-out;
+}
+
+.pig-die.bust .pig-die-body {
+  fill: var(--fail);
+}
+
+.pig-die.bust .pig-die-pip {
+  fill: #fff;
+}
+
+.pig-die.rolling {
+  animation: pig-tumble 0.3s linear infinite;
+}
+
+.pig-pot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.pig-pot-label {
+  font-size: 0.7em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.pig-pot-value {
+  font-size: 2.6em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pig-progress {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+}
+
+/* The way to the target: what is banked, then what is in the pot. */
+.pig-bar {
+  display: flex;
+  height: 0.75em;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.pig-bar span {
+  display: block;
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.pig-bar-banked {
+  background: #fff;
+}
+
+.pig-bar-pot {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.8) 0 0.3em,
+    rgba(255, 255, 255, 0.4) 0.3em 0.6em
+  );
+}
+
+.pig-totals {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.pig-controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+}
+
+.pig-btn {
+  flex: 0 1 180px;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  /* A tap is a tap: no double-tap zoom on a run of quick rolls. */
+  touch-action: manipulation;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pig-tumble {
+  0% {
+    transform: rotate(0) scale(0.92);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.92);
+  }
+}
+
+@keyframes pig-land {
+  0% {
+    transform: scale(1.25) rotate(-14deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes pig-bust {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-6%) rotate(-6deg);
+  }
+  40%,
+  80% {
+    transform: translateX(6%) rotate(6deg);
+  }
+}
+
 /* ---- Wheel of fortune task ---- */
 .wheel {
   position: relative;

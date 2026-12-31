@@ -51,6 +51,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/mines.ts` | Minesweeper: dealing a board, opening and flagging squares, where a board stands, reading a saved play, the editor's estimate |
 | `src/lib/rotate.ts` | Rotate the tiles: the grid for an image, the starting turns, reading saved turns |
 | `src/lib/lights.ts` | Lights out: the grid for an image, pressing a light, scrambling a puzzle, reading saved lights |
+| `src/lib/pig.ts` | Pig: rolling and banking, where a round stands, the odds of a round, the target for a difficulty, the editor's estimate |
 | `src/lib/flatTiles.ts` | Finds the near-uniform tiles of an image, for the sliding and rotate puzzles' hints |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
@@ -114,7 +115,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles, lights out) reports its own elapsed time to
+across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles, lights out, pig) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -219,6 +220,19 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - The presses that made the puzzle are shown as "can be done in N", and hidden by hide-random when the count was a range
 - Nothing is hidden, so there is no save-then-show here. The progress saved after every press is `{ cols, rows, lit, goal, taken, wallStart }`; lights saved for another grid are ignored
 
+### Pig
+
+`PigTask` is the dice game Pig, played in rounds until a set number are won. The rules and the odds live in `src/lib/pig.ts`:
+- Every roll of 2 to 6 goes into the pot. Banking moves the pot to the score and ends the turn; a 1 empties the pot and ends the turn too. A round is won once the score and the pot together reach the target (the pot needn't be banked first), and lost when the turns run out
+- **A round has a set number of turns.** Without one there is nothing to push: banking after every roll would risk nothing. On the last turn banking can only lose the round, so the Bank button is off
+- The spec holds the round as plain numbers (`target`, `turns`), worked out at lock time. The target is never set directly: it comes from the turns (3–10) and a difficulty (`pigTarget`), as the highest target that perfect play still reaches often enough (`PIG_WIN_SHARE`). So a share code can't bring in a round that can't be won. `pigDifficulty()` reads anything unknown as normal
+- `winChance` is exact, not a simulation: it works out the best choice between rolling and banking at every point. The editor's estimate uses it
+- **Save, then show.** A roll is drawn and saved before the die shows it (`roll` in `PigTask`), so a reload can't roll again. Banking shows nothing new, so it is shown at once and saved after. While a roll is being saved or shown the next one is ignored
+- The die lands on a timer (`PIG_ROLL_MS`), not on its animation, so a hidden tab still settles
+- The progress saved is `{ won, played, round, wallStart }`, where `won` and `played` leave out the round on the table: its result is worked out from the round each time (`roundOutcome`), so it can't be counted twice
+- A pool image lies behind the table, one per round (up to 20, picked at lock time). It is blurred by `--veil`, which falls from 1 to 0 as the score and the pot approach the target, and a won round lifts everything off it
+- Rounds played go in the session log through the optional `TaskResult.rounds`. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -239,7 +253,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, rotate the tiles, lights out, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, rotate the tiles, lights out, pig, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 

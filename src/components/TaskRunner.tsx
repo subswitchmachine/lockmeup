@@ -16,6 +16,7 @@ import { ScratchTask } from './ScratchTask'
 import { MinesTask } from './MinesTask'
 import { RotateTask } from './RotateTask'
 import { LightsTask } from './LightsTask'
+import { PigTask } from './PigTask'
 import { TimedWait } from './TimedWait'
 import { WheelTask } from './WheelTask'
 
@@ -53,7 +54,7 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
   // taken here is lost with the page. `elapsedMs` is that measure, if it has one.
   const finish = (
     errors: number,
-    tally: Pick<TaskResult, 'spins' | 'hands' | 'tickets'> = {},
+    tally: Pick<TaskResult, 'spins' | 'hands' | 'tickets' | 'rounds'> = {},
     elapsedMs?: number | null,
   ) => {
     onTaskComplete({
@@ -351,6 +352,23 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             persistKey={persistKey}
             nextLabel={nextLabel}
             onComplete={(errors, elapsedMs) => finish(errors, {}, elapsedMs)}
+          />
+        </div>
+      )
+    case 'pig':
+      return (
+        <div className="task-runner">
+          <PigTask
+            key={key}
+            imageIds={current.imageIds}
+            rounds={current.rounds}
+            target={current.target}
+            turns={current.turns}
+            hideTarget={shouldHideTimer(current.random)}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
+            // A lost round is not a mistake; the log entry is the rounds played.
+            onComplete={(rounds, elapsedMs) => finish(0, { rounds }, elapsedMs)}
           />
         </div>
       )

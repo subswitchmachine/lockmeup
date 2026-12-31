@@ -642,6 +642,57 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a pig draft to its rounds, its turns and the target they call for', () => {
+    const spec = draftToSpec(newDraft('pig'))
+    expect(spec.kind).toBe('pig')
+    if (spec.kind === 'pig') {
+      expect(spec.rounds).toBe(1)
+      expect(spec.random).toBe(false)
+      expect(spec.turns).toBe(5)
+      expect(spec.target).toBe(53)
+      expect(spec.imageIds.length).toBeGreaterThan(0)
+    }
+    const hard = draftToSpec({ ...newDraft('pig'), turns: 8, difficulty: 'brutal' } as TaskDraft)
+    if (hard.kind === 'pig') {
+      expect(hard.turns).toBe(8)
+      expect(hard.target).toBe(113)
+    }
+  })
+
+  it('draws the pig rounds from their range and marks them random', () => {
+    const draft = { ...newDraft('pig'), roundsRandom: true, minRounds: 2, maxRounds: 6 } as TaskDraft
+    for (let i = 0; i < 30; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'pig') {
+        expect(spec.rounds).toBeGreaterThanOrEqual(2)
+        expect(spec.rounds).toBeLessThanOrEqual(6)
+        expect(spec.random).toBe(true)
+      }
+    }
+  })
+
+  it('clamps pig values a share code could carry, so the target stays in reach', () => {
+    const spec = draftToSpec({
+      ...newDraft('pig'),
+      minRounds: 9999,
+      maxRounds: 9999,
+      turns: 500,
+      difficulty: 'impossible',
+    } as unknown as TaskDraft)
+    if (spec.kind === 'pig') {
+      expect(spec.rounds).toBe(50)
+      expect(spec.turns).toBe(10)
+      // An unknown difficulty is read as normal.
+      expect(spec.target).toBe(96)
+    }
+    const small = draftToSpec({ ...newDraft('pig'), minRounds: 0, maxRounds: 0, turns: 0 } as TaskDraft)
+    if (small.kind === 'pig') {
+      expect(small.rounds).toBe(1)
+      expect(small.turns).toBe(3)
+      expect(small.target).toBe(35)
+    }
+  })
+
   it('resolves a wheel draft to its wedges and a landing for every spin', () => {
     const spec = draftToSpec(newDraft('wheel'))
     expect(spec.kind).toBe('wheel')

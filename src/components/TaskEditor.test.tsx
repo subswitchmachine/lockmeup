@@ -246,6 +246,40 @@ describe('TaskEditor', () => {
     expect(screen.getByDisplayValue('48')).toBeTruthy()
   })
 
+  it('shows what a round of pig asks for and the rounds to expect', () => {
+    render(<TaskEditor initial={newDraft('pig')} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Pig' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Normal (53 points)' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Brutal (82 points)' })).toBeTruthy()
+    expect(
+      screen.getByText(/A round asks for 53 points in 5 turns.*Expect about 2 rounds played \(2 min\)/),
+    ).toBeTruthy()
+  })
+
+  it('saves the rounds, the turns and the difficulty of a game of pig', () => {
+    const onSave = vi.fn()
+    render(<TaskEditor initial={newDraft('pig')} onSave={onSave} onCancel={vi.fn()} />)
+    fireEvent.change(screen.getByDisplayValue('5'), { target: { value: '8' } })
+    // The points on offer follow the turns.
+    fireEvent.change(screen.getByDisplayValue('Normal (79 points)'), { target: { value: 'hard' } })
+    expect(screen.getByText(/A round asks for 95 points in 8 turns/)).toBeTruthy()
+    fireEvent.click(screen.getByText('random'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      kind: 'pig',
+      roundsRandom: true,
+      turns: 8,
+      difficulty: 'hard',
+    })
+  })
+
+  it('reads pig values a share code brought in as ones it offers', () => {
+    const draft = { ...newDraft('pig'), turns: 400, difficulty: 'impossible' } as unknown as TaskDraft
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByDisplayValue('10')).toBeTruthy()
+    expect(screen.getByDisplayValue('Normal (96 points)')).toBeTruthy()
+  })
+
   it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
     const { container } = render(
       <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,

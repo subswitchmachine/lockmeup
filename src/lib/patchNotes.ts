@@ -26,6 +26,11 @@ export const PATCH_NOTES: PatchNote[] = [
     date: '31 December 2026',
     changes: [
       {
+        title: 'New task: Pig',
+        detail:
+          'A dice game of pushing your luck, played in rounds until you have won a set number; the number can be a random range. Every roll of 2 to 6 goes into the pot. You can bank the pot at any time, which adds it to your score and ends the turn, but a 1 empties the pot and ends the turn too. A round is won once your score and the pot together reach the target, and lost when the turns run out first. You choose how many turns a round has and how hard it is, which sets the target, and the task editor shows how many rounds to expect. An image from your pools lies behind the table and clears as the points come in. Every roll is fixed before you see it, so reloading the page does not roll again.',
+      },
+      {
         title: 'New task: Minesweeper',
         detail:
           'Clear boards of hidden mines until a set number of them are done; the number can be a random range. An image from your pools lies under each board and shows through the squares you open. An open square shows how many of the squares round it are mined. Tap a square to open it, and flag one with the Flag button or a right click. Tapping a number opens the squares round it once that many are flagged. Hitting a mine loses the board and a new one is dealt, though you can set a board to survive up to three mines. You choose the size of the board and how many mines it has, and the task editor shows how many boards to expect. Every board starts with an area already open, and a board is fixed before you see it, so reloading the page brings back the same board as you left it.',

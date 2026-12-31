@@ -17,6 +17,15 @@ import {
   type MinesDensity,
   type MinesSize,
 } from './mines'
+import {
+  PIG_DEFAULT_TURNS,
+  PIG_IMAGES,
+  clampRounds,
+  clampTurns,
+  pigDifficulty,
+  pigTarget,
+  type PigDifficulty,
+} from './pig'
 import { pickDistinctImages, pickRandomImage } from './puzzleImages'
 import { pick, randInt, shuffle } from './random'
 import { clampRotateSize } from './rotate'
@@ -65,6 +74,8 @@ export interface TaskResult {
   hands?: number
   /** Scratch card: tickets scratched. Absent for other tasks. */
   tickets?: number
+  /** Pig: rounds played. Absent for other tasks. */
+  rounds?: number
   /**
    * Position of the task in the series. Absent on results recorded by older
    * versions, which are taken to be in order from the first task.
@@ -280,6 +291,19 @@ export type TaskSpec =
       /** Whether `presses` was drawn from a range (drives hide-random). */
       random: boolean
     }
+  | {
+      kind: 'pig'
+      /** The images behind the rounds; rounds take them in turn. */
+      imageIds: string[]
+      /** Rounds to win to finish. */
+      rounds: number
+      /** Whether `rounds` was drawn from a range (drives hide-random). */
+      random: boolean
+      /** Points a round is won at, worked out at lock time from the difficulty. */
+      target: number
+      /** Turns a round has to get there. */
+      turns: number
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -460,6 +484,16 @@ export type TaskDraft =
       minPresses: number
       maxPresses: number
     }
+  | {
+      kind: 'pig'
+      roundsRandom: boolean
+      minRounds: number
+      maxRounds: number
+      /** Turns in a round. */
+      turns: number
+      /** How often a round can be won, which sets the points it asks for. */
+      difficulty: PigDifficulty
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -624,6 +658,15 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         pressesRandom: false,
         minPresses: 6,
         maxPresses: 6,
+      }
+    case 'pig':
+      return {
+        kind,
+        roundsRandom: false,
+        minRounds: 1,
+        maxRounds: 1,
+        turns: PIG_DEFAULT_TURNS,
+        difficulty: 'normal',
       }
   }
 }
@@ -1001,6 +1044,20 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         presses: clampPresses(randInt(draft.minPresses, draft.maxPresses)),
         random: draft.minPresses !== draft.maxPresses,
       }
+    case 'pig': {
+      // Clamped here because a draft can arrive through a share code. The
+      // target comes from the turns and the difficulty, so it can't be set
+      // out of reach.
+      const turns = clampTurns(draft.turns)
+      return {
+        kind: 'pig',
+        imageIds: pickDistinctImages(PIG_IMAGES, pools),
+        rounds: clampRounds(randInt(draft.minRounds, draft.maxRounds)),
+        random: draft.minRounds !== draft.maxRounds,
+        target: pigTarget(turns, pigDifficulty(draft.difficulty)),
+        turns,
+      }
+    }
   }
 }
 

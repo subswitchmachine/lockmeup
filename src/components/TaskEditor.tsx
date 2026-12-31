@@ -64,6 +64,16 @@ import {
   minesLayout,
   minesSize,
 } from '../lib/mines'
+import {
+  PIG_DIFFICULTIES,
+  PIG_DIFFICULTY_LABEL,
+  PIG_MAX_ROUNDS,
+  PIG_TURN_OPTIONS,
+  clampTurns,
+  describePig,
+  pigDifficulty,
+  pigTarget,
+} from '../lib/pig'
 import { ROTATE_SIZE_OPTIONS, clampRotateSize } from '../lib/rotate'
 import { SLOT_FACE_OPTIONS, clampFaces, describeSlotsOdds } from '../lib/slots'
 import {
@@ -101,6 +111,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   mines: 'Minesweeper',
   rotate: 'Rotate the tiles',
   lights: 'Lights out',
+  pig: 'Pig',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -121,6 +132,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   mines: 'Open every square that hides no mine, using the numbers to work out where the mines are.',
   rotate: 'Turn the tiles of a cut-up photo until every one is the right way up.',
   lights: 'Put out every light on a grid, where each press also switches the lights next to it.',
+  pig: 'Roll a die to build up a pot, and bank it before a 1 wipes it out. Reach the target before the turns run out.',
 }
 
 interface TaskEditorProps {
@@ -1017,6 +1029,58 @@ function Fields({
           </p>
         </>
       )
+    case 'pig': {
+      // A draft from a share code may carry values the fields don't offer.
+      const turns = clampTurns(draft.turns)
+      const difficulty = pigDifficulty(draft.difficulty)
+      return (
+        <>
+          <CountField
+            label="Rounds to win"
+            limit={PIG_MAX_ROUNDS}
+            random={draft.roundsRandom}
+            min={draft.minRounds}
+            max={draft.maxRounds}
+            setRandom={(r) =>
+              onChange({ ...draft, roundsRandom: r, maxRounds: r ? draft.maxRounds : draft.minRounds })
+            }
+            setSingle={(v) => onChange({ ...draft, minRounds: v, maxRounds: v })}
+            setMin={(v) =>
+              onChange({ ...draft, minRounds: v, maxRounds: Math.max(v, draft.maxRounds) })
+            }
+            setMax={(v) =>
+              onChange({ ...draft, minRounds: Math.min(v, draft.minRounds), maxRounds: v })
+            }
+          />
+          <Row label="Turns in a round">
+            <OptionSelect
+              options={PIG_TURN_OPTIONS}
+              value={turns}
+              onChange={(v) => onChange({ ...draft, turns: v })}
+            />
+          </Row>
+          <Row label="Difficulty">
+            <select
+              value={difficulty}
+              onChange={(e) => onChange({ ...draft, difficulty: pigDifficulty(e.target.value) })}
+            >
+              {PIG_DIFFICULTIES.map((d) => (
+                <option key={d} value={d}>
+                  {PIG_DIFFICULTY_LABEL[d]} ({pigTarget(turns, d)} points)
+                </option>
+              ))}
+            </select>
+          </Row>
+          <p className="modal-note">
+            Every roll of 2 to 6 goes into the pot. Banking moves the pot to the score and ends the
+            turn; a 1 empties the pot and ends the turn too. A round is won once the score and the
+            pot together reach the target, and lost when the turns run out first. {describePig(draft)}{' '}
+            A photo behind the table clears as the points come in. Every roll is fixed before it
+            is shown, so reloading the page doesn't roll again.
+          </p>
+        </>
+      )
+    }
   }
 }
 
