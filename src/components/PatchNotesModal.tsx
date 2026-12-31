@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { PATCH_NOTES } from '../lib/patchNotes'
+import { patchNotesByDay } from '../lib/patchNotes'
 
 interface PatchNotesModalProps {
   onClose: () => void
@@ -27,12 +27,12 @@ export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
           Patch notes
         </h2>
         <div className="about-body">
-          {PATCH_NOTES.map((note) => (
-            <section key={note.id} className="patch-note">
-              <h3>{note.date}</h3>
+          {patchNotesByDay().map((day) => (
+            <section key={day.date} className="patch-note">
+              <h3>{day.date}</h3>
               <ul>
-                {note.changes.map((c) => (
-                  <li key={c.title}>
+                {day.changes.map((c) => (
+                  <li key={c.key}>
                     <strong>{c.title}</strong> — {c.detail}
                   </li>
                 ))}

@@ -2,8 +2,14 @@
  * The patch notes shown in the header's "Patch notes" modal, newest first, and
  * the flag that drives the "unread" dot next to it.
  *
+ * Only major changes get an entry: a new task or feature, a change in how
+ * something behaves, a fix for a bug users could have run into. Leave out
+ * cosmetic and minor changes, because every new entry lights the dot again.
+ *
  * To announce a change, add an entry at the top with a new `id`. Ids are stored
- * on users' devices, so never change or reuse one.
+ * on users' devices, so never change or reuse one. Entries that share a date are
+ * shown under one heading (`patchNotesByDay`), so a second release in a day
+ * still gets its own entry and its own id.
  */
 
 export interface PatchNote {
@@ -123,6 +129,29 @@ export const PATCH_NOTES: PatchNote[] = [
     ],
   },
 ]
+
+/** One day of patch notes: every change released on that date, newest first. */
+export interface PatchNoteDay {
+  date: string
+  changes: { key: string; title: string; detail: string }[]
+}
+
+/**
+ * The entries as the modal lists them: neighbours with the same date merged
+ * under one heading, in the order given.
+ */
+export function patchNotesByDay(notes: PatchNote[] = PATCH_NOTES): PatchNoteDay[] {
+  const days: PatchNoteDay[] = []
+  for (const note of notes) {
+    let day = days[days.length - 1]
+    if (!day || day.date !== note.date) {
+      day = { date: note.date, changes: [] }
+      days.push(day)
+    }
+    note.changes.forEach((c, i) => day.changes.push({ key: `${note.id}:${i}`, ...c }))
+  }
+  return days
+}
 
 const KEY = 'lockmeup:patch-notes-seen'
 

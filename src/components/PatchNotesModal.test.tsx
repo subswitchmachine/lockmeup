@@ -11,10 +11,16 @@ describe('PatchNotesModal', () => {
     render(<PatchNotesModal onClose={() => undefined} />)
     expect(screen.getByRole('dialog')).toBeTruthy()
     for (const note of PATCH_NOTES) {
-      // Two entries can share a date (two releases in one day).
-      expect(screen.getAllByText(note.date).length).toBeGreaterThan(0)
+      expect(screen.getByText(note.date)).toBeTruthy()
       for (const c of note.changes) expect(screen.getByText(c.title)).toBeTruthy()
     }
+  })
+
+  it('shows each date once, however many entries share it', () => {
+    render(<PatchNotesModal onClose={() => undefined} />)
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(new Set(headings).size).toBe(headings.length)
+    expect(headings).toEqual([...new Set(PATCH_NOTES.map((n) => n.date))])
   })
 
   it('closes from the button, the backdrop and Escape', () => {

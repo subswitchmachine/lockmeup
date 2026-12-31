@@ -25,7 +25,7 @@ npm run preview    # serve the production build
 
 3. **Locked / Revealed** — driven entirely by `useLockbox`. If frames are `null` the lock is active and `TaskRunner` renders the current task. Once all tasks complete (or `maxTotalMs` elapses), `useLockbox` decrypts the frames and `RevealedPanel` shows them.
 
-PreviewScreen (try a task without locking) is a full-screen takeover rendered before these three phases are checked. `AboutModal` describes the app; it opens by itself on a first visit (flag in localStorage via `aboutSeen.ts`) and again from the header's About button. `PatchNotesModal`, next to it, lists the entries in `src/lib/patchNotes.ts`; a green dot shows on its button until the newest entry has been opened. **Add an entry there for every user-visible change** (new `id`, at the top).
+PreviewScreen (try a task without locking) is a full-screen takeover rendered before these three phases are checked. `AboutModal` describes the app; it opens by itself on a first visit (flag in localStorage via `aboutSeen.ts`) and again from the header's About button. `PatchNotesModal`, next to it, lists the entries in `src/lib/patchNotes.ts`; a green dot shows on its button until the newest entry has been opened. **Add an entry there for a major change only** (new `id`, at the top): a new task or feature, a change in how something behaves, or a fix for a bug users could have run into. Cosmetic and minor changes get no entry, because each new entry lights the dot again.
 
 ### Key files
 
