@@ -1,3 +1,4 @@
+import { mazeSummary } from '../lib/maze'
 import { minesSummary } from '../lib/mines'
 import { pigSummary } from '../lib/pig'
 import { scratchSummary } from '../lib/scratch'
@@ -29,6 +30,7 @@ export const KIND_LABEL: Record<TaskResult['kind'], string> = {
   rotate: 'Rotate tiles',
   lights: 'Lights out',
   pig: 'Pig',
+  maze: 'Fog maze',
 }
 
 export function specSummary(spec: TaskSpec): string {
@@ -90,6 +92,12 @@ export function specSummary(spec: TaskSpec): string {
       return `${spec.size} tiles/side · ${spec.presses} ${spec.presses === 1 ? 'press' : 'presses'}`
     case 'pig':
       return pigSummary(`${spec.rounds} ${spec.rounds === 1 ? 'round' : 'rounds'}`, spec)
+    case 'maze':
+      return mazeSummary(
+        `${spec.size}`,
+        spec.keys > 0 ? `${spec.keys} ${spec.keys === 1 ? 'key' : 'keys'}` : null,
+        spec.forget,
+      )
   }
 }
 

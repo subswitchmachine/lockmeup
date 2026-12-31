@@ -693,6 +693,78 @@ describe('draftToSpec', () => {
     }
   })
 
+  it('resolves a maze draft to an image, a size, a seed and its keys', () => {
+    const spec = draftToSpec(newDraft('maze'))
+    expect(spec.kind).toBe('maze')
+    if (spec.kind === 'maze') {
+      expect(spec.size).toBe(8)
+      expect(spec.keys).toBe(0)
+      expect(spec.random).toBe(false)
+      expect(spec.forget).toBe(false)
+      expect(typeof spec.imageId).toBe('string')
+      expect(Number.isInteger(spec.seed)).toBe(true)
+      expect(spec.seed).toBeGreaterThanOrEqual(0)
+      expect(spec.seed).toBeLessThanOrEqual(0xffffffff)
+    }
+  })
+
+  it('gives every maze a seed of its own', () => {
+    const seeds = new Set<number>()
+    for (let i = 0; i < 20; i++) {
+      const spec = draftToSpec(newDraft('maze'))
+      if (spec.kind === 'maze') seeds.add(spec.seed)
+    }
+    expect(seeds.size).toBeGreaterThan(15)
+  })
+
+  it('draws the maze size and keys from their ranges, and marks the keys random', () => {
+    const draft = {
+      ...newDraft('maze'),
+      random: true,
+      minSize: 5,
+      maxSize: 9,
+      keysRandom: true,
+      minKeys: 1,
+      maxKeys: 4,
+      forget: true,
+    } as TaskDraft
+    for (let i = 0; i < 30; i++) {
+      const spec = draftToSpec(draft)
+      if (spec.kind === 'maze') {
+        expect(spec.size).toBeGreaterThanOrEqual(5)
+        expect(spec.size).toBeLessThanOrEqual(9)
+        expect(spec.keys).toBeGreaterThanOrEqual(1)
+        expect(spec.keys).toBeLessThanOrEqual(4)
+        expect(spec.random).toBe(true)
+        expect(spec.forget).toBe(true)
+      }
+    }
+    // A range of sizes alone doesn't make the keys random.
+    const sized = draftToSpec({ ...newDraft('maze'), random: true, minSize: 5, maxSize: 9 } as TaskDraft)
+    if (sized.kind === 'maze') expect(sized.random).toBe(false)
+  })
+
+  it('clamps maze values a share code could carry', () => {
+    const big = draftToSpec({
+      ...newDraft('maze'),
+      minSize: 500,
+      maxSize: 500,
+      minKeys: 99,
+      maxKeys: 99,
+      forget: 'yes',
+    } as unknown as TaskDraft)
+    if (big.kind === 'maze') {
+      expect(big.size).toBe(16)
+      expect(big.keys).toBe(5)
+      expect(big.forget).toBe(false)
+    }
+    const small = draftToSpec({ ...newDraft('maze'), minSize: 0, maxSize: 0, minKeys: -4, maxKeys: -4 } as TaskDraft)
+    if (small.kind === 'maze') {
+      expect(small.size).toBe(4)
+      expect(small.keys).toBe(0)
+    }
+  })
+
   it('resolves a wheel draft to its wedges and a landing for every spin', () => {
     const spec = draftToSpec(newDraft('wheel'))
     expect(spec.kind).toBe('wheel')

@@ -7,6 +7,7 @@ import {
   type HideMode,
   type TaskDraft,
 } from '../lib/tasks'
+import { mazeSummary } from '../lib/maze'
 import { minesLayout, minesSummary } from '../lib/mines'
 import { clampTurns, pigSummary, pigTarget } from '../lib/pig'
 import { scratchSummary } from '../lib/scratch'
@@ -39,6 +40,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   rotate: '🔄 Rotate tiles',
   lights: '💡 Lights out',
   pig: '🎲 Pig',
+  maze: '🌫️ Fog maze',
 }
 
 export const newTaskChild = (kind: TaskKind): FlowChild => ({
@@ -142,6 +144,12 @@ export function summarize(d: TaskDraft): string {
         target: pigTarget(d.turns, d.difficulty),
         turns: clampTurns(d.turns),
       })
+    case 'maze':
+      return mazeSummary(
+        d.minSize === d.maxSize ? `${d.minSize}` : `${d.minSize}–${d.maxSize}`,
+        d.maxKeys > 0 ? rng(d.minKeys, d.maxKeys, d.maxKeys === 1 ? 'key' : 'keys') : null,
+        d.forget,
+      )
   }
 }
 

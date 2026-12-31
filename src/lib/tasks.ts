@@ -7,6 +7,7 @@ import {
   type BlackjackLoss,
 } from './blackjack'
 import { clampLightsSize, clampPresses } from './lights'
+import { clampKeys, clampMazeSize, newMazeSeed } from './maze'
 import {
   MINES_IMAGES,
   clampBoards,
@@ -304,6 +305,20 @@ export type TaskSpec =
       /** Turns a round has to get there. */
       turns: number
     }
+  | {
+      kind: 'maze'
+      imageId: string
+      /** Cells on the image's shorter side; the grid is worked out when the task runs. */
+      size: number
+      /** What the maze is built from: the same seed and grid always give the same maze. */
+      seed: number
+      /** Keys to pick up before the way out opens. */
+      keys: number
+      /** Whether `keys` was drawn from a range (drives hide-random). */
+      random: boolean
+      /** Whether the fog closes in again on what is out of sight. */
+      forget: boolean
+    }
 
 /** Task kinds whose duration is shown to the user (hideable via hide-random). */
 export type TimedKind = 'wait' | 'hold' | 'focus' | 'tap'
@@ -494,6 +509,17 @@ export type TaskDraft =
       /** How often a round can be won, which sets the points it asks for. */
       difficulty: PigDifficulty
     }
+  | {
+      kind: 'maze'
+      random: boolean
+      minSize: number
+      maxSize: number
+      keysRandom: boolean
+      minKeys: number
+      maxKeys: number
+      /** The fog closes in again on what is out of sight. */
+      forget: boolean
+    }
 
 /** Fresh default draft for a task kind (used by the editor on "add"). */
 export function newDraft(kind: TaskDraft['kind']): TaskDraft {
@@ -667,6 +693,17 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
         maxRounds: 1,
         turns: PIG_DEFAULT_TURNS,
         difficulty: 'normal',
+      }
+    case 'maze':
+      return {
+        kind,
+        random: false,
+        minSize: 8,
+        maxSize: 8,
+        keysRandom: false,
+        minKeys: 0,
+        maxKeys: 0,
+        forget: false,
       }
   }
 }
@@ -1058,6 +1095,17 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
         turns,
       }
     }
+    case 'maze':
+      // Clamped here because a draft can arrive through a share code.
+      return {
+        kind: 'maze',
+        imageId: pickRandomImage(pools).id,
+        size: clampMazeSize(randInt(draft.minSize, draft.maxSize)),
+        seed: newMazeSeed(),
+        keys: clampKeys(randInt(draft.minKeys, draft.maxKeys)),
+        random: draft.minKeys !== draft.maxKeys,
+        forget: draft.forget === true,
+      }
   }
 }
 

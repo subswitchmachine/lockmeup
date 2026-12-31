@@ -64,6 +64,7 @@ import {
   minesLayout,
   minesSize,
 } from '../lib/mines'
+import { MAZE_KEY_OPTIONS, MAZE_SIZE_OPTIONS, clampKeys, clampMazeSize } from '../lib/maze'
 import {
   PIG_DIFFICULTIES,
   PIG_DIFFICULTY_LABEL,
@@ -112,6 +113,7 @@ const KIND_TITLE: Record<TaskDraft['kind'], string> = {
   rotate: 'Rotate the tiles',
   lights: 'Lights out',
   pig: 'Pig',
+  maze: 'Fog maze',
 }
 
 const KIND_DESC: Record<TaskDraft['kind'], string> = {
@@ -133,6 +135,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   rotate: 'Turn the tiles of a cut-up photo until every one is the right way up.',
   lights: 'Put out every light on a grid, where each press also switches the lights next to it.',
   pig: 'Roll a die to build up a pot, and bank it before a 1 wipes it out. Reach the target before the turns run out.',
+  maze: 'Find the way out of a maze hidden in fog, where only the passages next to you can be seen.',
 }
 
 interface TaskEditorProps {
@@ -1081,6 +1084,55 @@ function Fields({
         </>
       )
     }
+    case 'maze':
+      return (
+        <>
+          <CountField
+            label="Cells per short side"
+            options={MAZE_SIZE_OPTIONS}
+            random={draft.random}
+            // A draft from a share code may carry a size the list doesn't offer.
+            min={clampMazeSize(draft.minSize)}
+            max={clampMazeSize(draft.maxSize)}
+            setRandom={(r) =>
+              onChange({ ...draft, random: r, maxSize: r ? draft.maxSize : draft.minSize })
+            }
+            setSingle={(v) => onChange({ ...draft, minSize: v, maxSize: v })}
+            setMin={(v) => onChange({ ...draft, minSize: v, maxSize: Math.max(v, draft.maxSize) })}
+            setMax={(v) => onChange({ ...draft, minSize: Math.min(v, draft.minSize), maxSize: v })}
+          />
+          <CountField
+            label="Keys to find"
+            options={MAZE_KEY_OPTIONS}
+            random={draft.keysRandom}
+            min={clampKeys(draft.minKeys)}
+            max={clampKeys(draft.maxKeys)}
+            setRandom={(r) =>
+              onChange({ ...draft, keysRandom: r, maxKeys: r ? draft.maxKeys : draft.minKeys })
+            }
+            setSingle={(v) => onChange({ ...draft, minKeys: v, maxKeys: v })}
+            setMin={(v) => onChange({ ...draft, minKeys: v, maxKeys: Math.max(v, draft.maxKeys) })}
+            setMax={(v) => onChange({ ...draft, minKeys: Math.min(v, draft.minKeys), maxKeys: v })}
+          />
+          <Row label="Fog closes in">
+            <label className="modal-checkbox">
+              <input
+                type="checkbox"
+                checked={draft.forget}
+                onChange={(e) => onChange({ ...draft, forget: e.target.checked })}
+              />
+              Hide again what is out of sight
+            </label>
+          </Row>
+          <p className="modal-note">
+            A maze lies over the photo, hidden in fog. Only the passages within two steps can be
+            seen, and the photo shows wherever the fog has lifted. Move with the arrow keys, the
+            buttons under the maze, or a swipe over the maze on a touch screen. With keys, the way
+            out stays locked until every one has been picked up. With the fog closing in, the maze
+            has to be remembered: only what is in sight stays clear.
+          </p>
+        </>
+      )
   }
 }
 

@@ -30,6 +30,7 @@ describe('KIND_LABEL', () => {
       'rotate',
       'lights',
       'pig',
+      'maze',
     ]
     for (const k of kinds) {
       expect(KIND_LABEL[k]).toBeTruthy()
@@ -239,6 +240,24 @@ describe('summarize', () => {
     // Turns a share code brought in are shown as the ones a lock would use.
     expect(summarize({ ...newDraft('pig'), turns: 99 } as TaskDraft)).toBe(
       '1 round · 96 points in 10 turns',
+    )
+  })
+
+  it('summarises a fog maze draft by its cells per side, its keys and its fog', () => {
+    expect(summarize(newDraft('maze'))).toBe('8 cells/side')
+    const draft = {
+      ...newDraft('maze'),
+      random: true,
+      minSize: 6,
+      maxSize: 10,
+      keysRandom: true,
+      minKeys: 0,
+      maxKeys: 3,
+      forget: true,
+    } as TaskDraft
+    expect(summarize(draft)).toBe('6–10 cells/side · 0–3 keys · fog closes in')
+    expect(summarize({ ...newDraft('maze'), minKeys: 1, maxKeys: 1 } as TaskDraft)).toBe(
+      '8 cells/side · 1 key',
     )
   })
 

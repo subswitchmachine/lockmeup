@@ -191,6 +191,21 @@ describe('specSummary', () => {
     expect(specSummary({ ...spec, rounds: 1 })).toBe('1 round · 53 points in 5 turns')
   })
 
+  it('renders a fog maze as its cells per side, its keys and its fog', () => {
+    const spec: TaskSpec = {
+      kind: 'maze',
+      imageId: 'a',
+      size: 8,
+      seed: 1,
+      keys: 0,
+      random: false,
+      forget: false,
+    }
+    expect(specSummary(spec)).toBe('8 cells/side')
+    expect(specSummary({ ...spec, keys: 1 })).toBe('8 cells/side · 1 key')
+    expect(specSummary({ ...spec, keys: 3, forget: true })).toBe('8 cells/side · 3 keys · fog closes in')
+  })
+
   it('renders blackjack as wins, decks and what a loss costs', () => {
     const spec: TaskSpec = { kind: 'blackjack', imageIds: ['a'], wins: 3, random: false, decks: 6, onLoss: 'none' }
     expect(specSummary(spec)).toBe('3 wins · 6 decks')

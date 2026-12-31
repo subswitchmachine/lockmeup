@@ -17,6 +17,7 @@ import { MinesTask } from './MinesTask'
 import { RotateTask } from './RotateTask'
 import { LightsTask } from './LightsTask'
 import { PigTask } from './PigTask'
+import { MazeTask } from './MazeTask'
 import { TimedWait } from './TimedWait'
 import { WheelTask } from './WheelTask'
 
@@ -369,6 +370,23 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
             nextLabel={nextLabel}
             // A lost round is not a mistake; the log entry is the rounds played.
             onComplete={(rounds, elapsedMs) => finish(0, { rounds }, elapsedMs)}
+          />
+        </div>
+      )
+    case 'maze':
+      return (
+        <div className="task-runner">
+          <MazeTask
+            key={key}
+            imageId={current.imageId}
+            size={current.size}
+            seed={current.seed}
+            keys={current.keys}
+            forget={current.forget}
+            hideTarget={shouldHideTimer(current.random)}
+            persistKey={persistKey}
+            nextLabel={nextLabel}
+            onComplete={(errors, elapsedMs) => finish(errors, {}, elapsedMs)}
           />
         </div>
       )

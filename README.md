@@ -45,6 +45,7 @@ You use lockmeup at your own risk.
 | 🔄 Rotate tiles | Turn the tiles of a cut-up photo until every one is the right way up |
 | 💡 Lights out | Put out every light on a grid, where each press also switches its neighbours |
 | 🎲 Pig | Roll a die to build up a pot and bank it before a 1 wipes it out, reaching the target before the turns run out |
+| 🌫️ Fog maze | Find the way out of a maze hidden in fog, picking up its keys on the way |
 
 Most tasks support randomised durations/counts, difficulty settings, failure penalties, and an optional slideshow background.
 

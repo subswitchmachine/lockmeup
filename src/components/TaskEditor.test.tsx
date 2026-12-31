@@ -280,6 +280,32 @@ describe('TaskEditor', () => {
     expect(screen.getByDisplayValue('Normal (96 points)')).toBeTruthy()
   })
 
+  it('saves the size, the keys and the fog of a maze', () => {
+    const onSave = vi.fn()
+    render(<TaskEditor initial={newDraft('maze')} onSave={onSave} onCancel={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Fog maze' })).toBeTruthy()
+    expect(screen.getByText(/the way\s+out stays locked until every one has been picked up/)).toBeTruthy()
+    fireEvent.change(screen.getByDisplayValue('8'), { target: { value: '12' } })
+    fireEvent.change(screen.getByDisplayValue('0'), { target: { value: '3' } })
+    fireEvent.click(screen.getByLabelText('Hide again what is out of sight'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      kind: 'maze',
+      minSize: 12,
+      maxSize: 12,
+      minKeys: 3,
+      maxKeys: 3,
+      forget: true,
+    })
+  })
+
+  it('shows maze values a share code brought in as ones it offers', () => {
+    const draft = { ...newDraft('maze'), minSize: 400, maxSize: 400, minKeys: 60, maxKeys: 60 } as TaskDraft
+    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByDisplayValue('16')).toBeTruthy()
+    expect(screen.getByDisplayValue('5')).toBeTruthy()
+  })
+
   it('shows a wheel with a preview, a row per kind of wedge and what to expect', () => {
     const { container } = render(
       <TaskEditor initial={newDraft('wheel')} onSave={vi.fn()} onCancel={vi.fn()} />,

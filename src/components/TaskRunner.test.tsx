@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LockMeta } from '../hooks/useLockbox'
+import { MAZE_DIRS, beside, buildMaze, canGo } from '../lib/maze'
 import { dig, firstPlay, type MinesBoard } from '../lib/mines'
 import { newGrid, packGrid, stamp } from '../lib/scratch'
 import { loadTaskProgress, saveTaskProgress } from '../lib/taskProgressStore'
@@ -448,6 +449,63 @@ describe('TaskRunner', () => {
       durationMs: expect.any(Number),
       errors: 0,
       rounds: 3,
+    })
+  })
+
+  it('renders a fog maze, hides its keys when they were random, and logs it when solved', async () => {
+    const onTaskComplete = vi.fn()
+    // An image that loads as soon as it is given a source.
+    class LoadedImage {
+      onload: (() => void) | null = null
+      naturalWidth = 100
+      naturalHeight = 100
+      set src(_url: string) {
+        queueMicrotask(() => this.onload?.())
+      }
+    }
+    vi.stubGlobal('Image', LoadedImage)
+    // The maze the task will build, to find the step before its way out.
+    const built = buildMaze(4, 4, 99, 1)
+    // The way out is a dead end, so one side of it is open.
+    const side = MAZE_DIRS.find((d) => canGo(built, built.exit, d))!
+    const before = beside(built.cols, built.rows, built.exit, side)!
+    const saved = {
+      cols: 4,
+      rows: 4,
+      at: before,
+      seen: new Array(16).fill(1),
+      found: built.keys,
+      moves: 20,
+      wallStart: 0,
+    }
+    vi.mocked(loadTaskProgress).mockResolvedValue(saved)
+    const maze: TaskSpec = {
+      kind: 'maze',
+      imageId: 'a',
+      size: 4,
+      seed: 99,
+      keys: 1,
+      random: true,
+      forget: false,
+    }
+    const hidden: LockMeta = { ...lock([maze]), options: { ...baseOptions, hideMode: 'hide-random' } }
+    render(<TaskRunner meta={hidden} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    await settle()
+    expect(screen.getByText('Keys 1')).toBeTruthy()
+    cleanup()
+    render(<TaskRunner meta={lock([maze])} now={0} timeVerified onTaskComplete={onTaskComplete} />)
+    await settle()
+    expect(screen.getByText('Keys 1 / 1')).toBeTruthy()
+    expect(document.querySelectorAll('.maze-cell')).toHaveLength(16)
+    // The step back in is the other way.
+    const label = { up: 'Down', right: 'Left', down: 'Up', left: 'Right' }[side]
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    vi.unstubAllGlobals()
+    expect(onTaskComplete).toHaveBeenCalledWith({
+      kind: 'maze',
+      durationMs: expect.any(Number),
+      errors: 0,
     })
   })
 

@@ -5,6 +5,7 @@ import { MinesTask } from './MinesTask'
 import { RotateTask } from './RotateTask'
 import { LightsTask } from './LightsTask'
 import { PigTask } from './PigTask'
+import { MazeTask } from './MazeTask'
 import { trustedNow } from '../lib/trustedTime'
 import { useNow } from '../hooks/useNow'
 import { FocusTask } from './FocusTask'
@@ -303,6 +304,21 @@ function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
             rounds={spec.rounds}
             target={spec.target}
             turns={spec.turns}
+            hideTarget={false}
+            nextLabel={nextLabel}
+            onComplete={onExit}
+          />
+        </div>
+      )
+    case 'maze':
+      return (
+        <div className="task-runner">
+          <MazeTask
+            imageId={spec.imageId}
+            size={spec.size}
+            seed={spec.seed}
+            keys={spec.keys}
+            forget={spec.forget}
             hideTarget={false}
             nextLabel={nextLabel}
             onComplete={onExit}

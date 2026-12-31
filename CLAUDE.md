@@ -52,6 +52,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/rotate.ts` | Rotate the tiles: the grid for an image, the starting turns, reading saved turns |
 | `src/lib/lights.ts` | Lights out: the grid for an image, pressing a light, scrambling a puzzle, reading saved lights |
 | `src/lib/pig.ts` | Pig: rolling and banking, where a round stands, the odds of a round, the target for a difficulty, the editor's estimate |
+| `src/lib/maze.ts` | Fog maze: the grid for an image, building a maze from a seed, what can be seen, finding a way, stepping, reading saved progress |
 | `src/lib/flatTiles.ts` | Finds the near-uniform tiles of an image, for the sliding and rotate puzzles' hints |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
@@ -115,7 +116,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles, lights out, pig) reports its own elapsed time to
+across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles, lights out, pig, the fog maze) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -233,6 +234,19 @@ When in doubt, write a record with the old code path and confirm the new code ca
 - A pool image lies behind the table, one per round (up to 20, picked at lock time). It is blurred by `--veil`, which falls from 1 to 0 as the score and the pot approach the target, and a won round lifts everything off it
 - Rounds played go in the session log through the optional `TaskResult.rounds`. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
 
+### Fog maze
+
+`MazeTask` lays a maze over an image and hides it in fog; the player sees only the passages within two steps (`MAZE_SIGHT`), and the image shows wherever the fog has lifted. The way out opens once every key has been picked up. The helpers live in `src/lib/maze.ts`:
+- The grid comes from the image when the task runs, like the rotate puzzle's: `size` cells on the shorter side (4–16), up to 24 on the longer (`mazeGrid`)
+- **A maze is a function of its seed and its grid** (`buildMaze`). The spec holds only the seed, drawn at lock time, so a reload always brings back the same maze whatever was saved. **Never change what a seed gives**: that would move the walls under a lock in progress. A test pins two mazes for this
+- Every cell can be reached from every other by exactly one route. The way out is the cell furthest from the start. Keys (0–5) go to dead ends out of sight of the start while there are any
+- Nothing is drawn while the task runs, so there is no save-then-show here. The progress saved after every step is `{ cols, rows, at, seen, found, moves, wallStart }`; `readProgress` ignores progress saved for another grid and drops a key the maze doesn't have
+- With `forget`, the fog closes in again on everything out of sight, so `seen` is only what is in sight. Keys picked up are kept
+- The player moves a step with the arrow keys, W A S D or the buttons under the maze. On a touch screen a swipe over the maze does the same: a step for every `MAZE_SWIPE_PX` the finger travels (`swipeDir`), so a flick is one step and a longer drag walks on. Where the finger comes down doesn't matter, and a cell does nothing when tapped
+- A cell's label says "fog" and nothing else while the fog is on it: it must not tell what is under it
+- Hide-random hides how many keys the maze holds when the count was a range. The line above the maze then doesn't say whether there are keys at all
+- The walls of every cell in sight are drawn as one SVG path over the board, a light line under a dark one so they read on any image
+
 ### Camera / capture
 
 `useAutoCapture` runs a `captureMachine` state machine (idle → settling → captured). It monitors sharpness, brightness, and motion via `imageMetrics.ts`. `DEFAULT_CONFIG` in `captureConfig.ts` controls thresholds and burst count.
@@ -253,7 +267,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 
 ### Shared images
 
-Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, rotate the tiles, lights out, pig, and slideshow tasks.
+Images in `src/img/<pool>/` are bundled at build time and registered in `puzzleImages.ts`. They are used as the source material for jigsaw, sliding, memory, sequence, slot machine, blackjack, scratch card, minesweeper, rotate the tiles, lights out, pig, fog maze, and slideshow tasks.
 
 `src/img/` is **gitignored** — the real images live in a separate private repo (`subswitchmachine/lockmeup-images`) that the deploy workflow checks out into `src/img` using the `IMAGES_DEPLOY_KEY` secret. Locally, clone that repo into `src/img` to work with the real set. When `src/img` is empty the registry falls back to the placeholder pool in `src/img-sample/`, which exists so a bare checkout (and the tests) still run. Stored `imageId`s are `<pool>/<filename>`, so never rename files or pools in the images repo — live locks resolve against them.
 
