@@ -46,7 +46,7 @@ export function estimateText(e: TaskEstimate): string {
 // ── Rules of thumb ──────────────────────────────────────────────────────────
 
 /** Width over height of a typical pool image, longer side first. Grids are cut to the image. */
-const TYPICAL_ASPECT = 1.4
+export const TYPICAL_ASPECT = 1.4
 
 /** Jigsaw: seconds a piece takes, which grows with the pieces there are to search. */
 const jigsawPieceSec = (pieces: number) => 4 + 0.6 * Math.sqrt(pieces)

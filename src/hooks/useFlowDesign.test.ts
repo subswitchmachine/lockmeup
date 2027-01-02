@@ -169,6 +169,101 @@ describe('useFlowDesign', () => {
     })
   })
 
+  describe("a bot's session", () => {
+    const fromBot = (): SharedConfig => ({
+      v: 1,
+      name: 'Ada the Puzzler',
+      hideConfig: true,
+      items: [task(newDraft('maze')), task(newDraft('lights'))],
+      hideMode: 'hide-random',
+      shuffle: true,
+      bot: { id: 'puzzler', gender: 'female', mood: 'curious', line: 'Humour me.', suggestedMs: 1_800_000 },
+    })
+
+    /** A design of the user's own, with one pool switched off. */
+    const ownDesign = (page: ReturnType<typeof load>) =>
+      act(() => {
+        page.result.current.setItems([task(newDraft('wait')), task(newDraft('typing'))])
+        page.result.current.setHideMode('hide-all')
+        page.result.current.setPools(IMAGE_POOLS.slice(0, 1))
+      })
+
+    it('takes the place of the design, and leaves the pools alone', () => {
+      const page = load()
+      ownDesign(page)
+      act(() => page.result.current.loadConfig(fromBot()))
+      expect(kinds(page.result.current.items)).toEqual(['maze', 'lights'])
+      expect(page.result.current.hideMode).toBe('hide-random')
+      expect(page.result.current.shuffle).toBe(true)
+      expect(page.result.current.pools).toEqual(IMAGE_POOLS.slice(0, 1))
+      expect(page.result.current.loadedConfig?.bot?.id).toBe('puzzler')
+    })
+
+    it('gives the design back when it is cleared', () => {
+      const page = load()
+      ownDesign(page)
+      act(() => page.result.current.loadConfig(fromBot()))
+      act(() => page.result.current.clearConfig())
+      expect(page.result.current.loadedConfig).toBeNull()
+      expect(kinds(page.result.current.items)).toEqual(['wait', 'typing'])
+      expect(page.result.current.hideMode).toBe('hide-all')
+      expect(page.result.current.shuffle).toBe(false)
+      expect(page.result.current.pools).toEqual(IMAGE_POOLS.slice(0, 1))
+    })
+
+    it('still gives the design back after a reload', () => {
+      const first = load()
+      ownDesign(first)
+      act(() => first.result.current.loadConfig(fromBot()))
+      const { result } = reload(first)
+      expect(result.current.loadedConfig).toMatchObject({ name: 'Ada the Puzzler', hideConfig: true })
+      expect(result.current.loadedConfig?.bot?.line).toBe('Humour me.')
+      expect(kinds(result.current.items)).toEqual(['maze', 'lights'])
+      act(() => result.current.clearConfig())
+      expect(kinds(result.current.items)).toEqual(['wait', 'typing'])
+      expect(result.current.hideMode).toBe('hide-all')
+    })
+
+    it('keeps the first design when one bot is asked after another', () => {
+      const page = load()
+      ownDesign(page)
+      act(() => page.result.current.loadConfig(fromBot()))
+      act(() => page.result.current.loadConfig({ ...fromBot(), items: [task(newDraft('jigsaw'))] }))
+      act(() => page.result.current.clearConfig())
+      expect(kinds(page.result.current.items)).toEqual(['wait', 'typing'])
+    })
+
+    it("settles the user's pools, since it brings none", () => {
+      registerCustomImages([ownPool('mine')])
+      const page = load()
+      act(() => page.result.current.loadConfig(fromBot()))
+      act(() => page.result.current.syncPools())
+      expect(page.result.current.pools).toEqual([...IMAGE_POOLS, 'mine'].sort())
+    })
+
+    it('is an ordinary assignment when its tag names no bot there is', () => {
+      const page = load()
+      ownDesign(page)
+      act(() =>
+        page.result.current.loadConfig({ ...fromBot(), bot: { id: 'nobody' } } as unknown as SharedConfig),
+      )
+      expect(page.result.current.loadedConfig?.bot).toBeUndefined()
+      act(() => page.result.current.clearConfig())
+      expect(kinds(page.result.current.items)).toEqual(['jigsaw'])
+    })
+
+    it('gives way to an assignment from someone else, which replaces the design for good', () => {
+      const page = load()
+      ownDesign(page)
+      act(() => page.result.current.loadConfig(fromBot()))
+      act(() =>
+        page.result.current.loadConfig({ v: 1, name: 'Weekend', hideConfig: false, items: [task(newDraft('hold'))], hideMode: 'show', shuffle: false }),
+      )
+      act(() => page.result.current.clearConfig())
+      expect(kinds(page.result.current.items)).toEqual(['jigsaw'])
+    })
+  })
+
   describe('image pools', () => {
     it("switches the user's own pools on at a first visit", () => {
       registerCustomImages([ownPool('mine')])

@@ -78,6 +78,44 @@ describe('the saved design', () => {
     expect(loadCurrentDesign()!.items).toEqual([])
   })
 
+  describe("a bot's session", () => {
+    const fromBot = (): SharedConfig => ({
+      v: 1,
+      name: 'Roxy the Gambler',
+      hideConfig: true,
+      items: [task(newDraft('pig'))],
+      hideMode: 'hide-random',
+      shuffle: false,
+      bot: { id: 'gambler', gender: 'female', mood: 'streak', line: 'Sit down.', suggestedMs: 1_800_000 },
+    })
+    const own = () => ({ items: [task(newDraft('wait'))], hideMode: 'hide-all' as const, shuffle: true })
+
+    it('comes back with who made it, and with the design it took the place of', () => {
+      const config = fromBot()
+      const aside = own()
+      saveCurrentDesign(design({ items: config.items, loaded: config, own: aside }))
+      const loaded = loadCurrentDesign()!
+      expect(loaded.loaded!.bot).toEqual(config.bot)
+      expect(withoutIds(loaded.own)).toEqual(withoutIds(aside))
+      // Fresh ids, as for any flow out of storage.
+      expect(loaded.own!.items[0].id).not.toBe(aside.items[0].id)
+    })
+
+    it('loses a tag that names no bot there is, and the design set aside with it', () => {
+      const config = { ...fromBot(), bot: { id: 'nobody', gender: 'female' } } as unknown as SharedConfig
+      saveCurrentDesign(design({ items: config.items, loaded: config, own: own() }))
+      const loaded = loadCurrentDesign()!
+      expect(loaded.loaded!.name).toBe('Roxy the Gambler')
+      expect(loaded.loaded!.bot).toBeUndefined()
+      expect(loaded.own).toBeUndefined()
+    })
+
+    it('keeps no design set aside when there is no session to give it back after', () => {
+      saveCurrentDesign(design({ own: own() }))
+      expect(loadCurrentDesign()!.own).toBeUndefined()
+    })
+  })
+
   it('brings a loaded assignment back, and makes its tasks the flow', () => {
     const config: SharedConfig = {
       v: 1,

@@ -37,7 +37,8 @@ export function AboutModal({ onClose }: AboutModalProps) {
           <ol>
             <li>
               <strong>Design</strong> — build a flow of tasks: puzzles, timers, typing, steady-hand
-              challenges and more.
+              challenges and more. Or ask a bot, which sets a session of its own and keeps what is
+              in it to itself.
             </li>
             <li>
               <strong>Capture</strong> — set a new combination on your lock and photograph it

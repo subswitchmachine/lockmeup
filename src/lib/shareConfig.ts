@@ -1,3 +1,4 @@
+import type { BotTag } from './bots'
 import type { FlowItem, HideMode, TaskResult, TaskSpec } from './tasks'
 
 export interface SharedConfig {
@@ -10,6 +11,8 @@ export interface SharedConfig {
   shuffle: boolean
   /** Image pools tasks draw from. Optional for backward compat (older shares). */
   pools?: string[]
+  /** Set when a bot made the assignment: who, and what it said. */
+  bot?: BotTag
 }
 
 export interface TaskLog {

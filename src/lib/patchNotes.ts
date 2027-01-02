@@ -22,6 +22,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2027-01-01-bots',
+    date: '1 January 2027',
+    changes: [
+      {
+        title: 'Bots: let someone else set the session',
+        detail:
+          'The new "Ask a bot…" button hands the design to one of ten characters: a Gambler (who likes games of chance), a Drill Sergeant (drills of skill, over and over), a Puzzler (puzzles, with little hidden), a Tease (waiting and surprises), a Monk (waiting and stillness), a Warden (hard games, strictly set), a Softie (gentle games and easy puzzles), a Gremlin (anything at all), a Punisher (lines and drills where every slip costs you) and a Jester (quick games and little surprises). Those are what each likes best, not all it will set: any of them may give you any task. You say about how long the session should be and pick one. The session comes back sealed: you see what is in it only as you do it. The time you ask for is a suggestion: some bots keep close to it, some let you off early and some run well over, and none of them says which. Set a max session time if you need a sure way out. Each bot is in a mood that changes what it feels like setting, how strict it is and for how long. A mood is never named: what the bot says on its card is the only hint, and the Tease can\'t be trusted even on that. A mood lasts until you lock that bot\'s session, or for twelve hours if you don\'t. You choose whether the bots are women, men or neither, which changes their names. A session you don\'t want can be sent back, and your own design is there again once the bot\'s session is sent back or locked.',
+      },
+    ],
+  },
+  {
     id: '2027-01-01-slots-points',
     date: '1 January 2027',
     changes: [

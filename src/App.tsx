@@ -27,6 +27,7 @@ import {
   type TaskLog,
 } from './lib/shareConfig'
 import { initCustomImages } from './lib/imageLibrary'
+import { releaseMood } from './lib/botPrefs'
 import { formatRemaining } from './lib/time'
 import './App.css'
 
@@ -104,6 +105,16 @@ function App() {
 
   const captureComplete = capture !== null && capture.frames.length >= DEFAULT_CONFIG.burstCount
 
+  // A bot's session is for one lock. Once it is locked the bot's mood ends, so
+  // it is in a new one next time, and the builder goes back to the user's own
+  // design: the lock runs from its own record and needs neither.
+  const botSessionLocked = () => {
+    const bot = design.loadedConfig?.bot
+    if (!bot) return
+    releaseMood(bot.id)
+    design.clearConfig()
+  }
+
   const handleContinue = (tasks: TaskSpec[], options: LockOptions) => {
     setPendingLock({ tasks, options })
   }
@@ -111,6 +122,7 @@ function App() {
   // frame set so the task flow runs but there's nothing to reveal at the end.
   const handleStartNoPhoto = async (tasks: TaskSpec[], options: LockOptions) => {
     await lockbox.lockAway([], tasks, options)
+    botSessionLocked()
   }
   const handleRetake = () => {
     retake()
@@ -121,6 +133,7 @@ function App() {
     await lockbox.lockAway(capture.frames, pendingLock.tasks, pendingLock.options)
     retake()
     setPendingLock(null)
+    botSessionLocked()
   }
   const handleBackToFlow = () => {
     // Discard any in-progress capture and return to the builder; the FlowBuilder

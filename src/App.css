@@ -3880,6 +3880,226 @@
   cursor: pointer;
 }
 
+/* ---- Bot picker ---- */
+/* The buttons that bring a session in from elsewhere: a share code, or a bot. */
+.flow-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Wide enough for five bots to a row, each with room for its words. */
+.modal.bot-picker {
+  max-width: 900px;
+}
+
+.bot-picker:focus {
+  outline: none;
+}
+
+.bot-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.bot-picker-body .modal-desc {
+  margin-bottom: 0;
+  max-width: none;
+}
+
+/* One setting: its label, its controls, and a note that wraps under them on a narrow screen. */
+.bot-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.bot-setting-label {
+  flex: 0 0 110px;
+}
+
+.bot-setting .flow-controls {
+  flex: 0 0 auto;
+}
+
+.bot-setting-note {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.bot-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A pill that hides its radio button: the whole label is the click target. */
+.bot-choice {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 12px;
+  background: var(--bg);
+  cursor: pointer;
+  user-select: none;
+}
+
+.bot-choice input {
+  appearance: none;
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+.bot-choice:has(input:checked) {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+.bot-choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bot-maxtime .flow-option {
+  margin-top: 0;
+}
+
+.bot-warning {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--fail);
+}
+
+.bot-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bot-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+}
+
+.bot-card:hover,
+.bot-card:focus-visible {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.bot-card-icon {
+  font-size: 38px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.bot-card-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.bot-card-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+}
+
+.bot-card-blurb {
+  margin-top: 6px;
+  color: var(--text);
+}
+
+.bot-card-line {
+  margin-top: 8px;
+  font-style: italic;
+  color: var(--text-h);
+}
+
+/* A short window, such as a small laptop's: tighter cards, so both rows of bots fit with little or no scrolling. */
+@media (max-height: 900px) {
+  .bot-picker-body {
+    gap: 10px;
+  }
+  .bot-card {
+    gap: 2px;
+    padding: 10px;
+    font-size: 12px;
+  }
+  .bot-card-icon {
+    font-size: 28px;
+    margin-bottom: 2px;
+  }
+  .bot-card-name {
+    font-size: 15px;
+  }
+  .bot-card-blurb,
+  .bot-card-line {
+    margin-top: 4px;
+  }
+}
+
+/* A narrow window: as many bots to a row as there is room for. */
+@media (max-width: 860px) {
+  .bot-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+/* On a phone: one bot to a row, its face beside its words. */
+@media (max-width: 600px) {
+  .bot-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .bot-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    align-items: center;
+    padding: 10px 12px;
+    text-align: left;
+  }
+  .bot-card-icon {
+    grid-row: 1 / span 4;
+    margin-bottom: 0;
+    font-size: 32px;
+  }
+  .bot-card-blurb,
+  .bot-card-line {
+    margin-top: 2px;
+  }
+  .bot-setting-label {
+    flex-basis: 100%;
+  }
+}
+
 /* ---- Task editor modal ---- */
 .modal-backdrop {
   position: fixed;
@@ -4301,6 +4521,29 @@
   color: var(--text);
   margin-top: 2px;
   display: block;
+}
+
+/* A bot's sealed session: who made it, and what they said about it. */
+.bot-banner {
+  align-items: flex-start;
+}
+
+.bot-banner-icon {
+  font-size: 34px;
+  line-height: 1;
+}
+
+.bot-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.bot-banner-line {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--text-h);
 }
 
 .loaded-config-hidden {

@@ -41,6 +41,8 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/shareConfig.ts` | Share code encode/decode (base64 + rot13 obfuscation, not encryption) |
 | `src/lib/currentDesign.ts` | The design being worked on, in localStorage (`lockmeup:current-design`) |
 | `src/lib/savedDesigns.ts` | Named designs the user saved from the Saved… panel |
+| `src/lib/bots.ts` | Bots: who they are, their moods, the time they aim for, and building a sealed session from a seed |
+| `src/lib/botPrefs.ts` | What is remembered about the bots in localStorage (`lockmeup:bots`): their gender, the time last asked for, the mood each is in |
 | `src/lib/trustedTime.ts` | External time fetch to resist clock manipulation |
 | `src/lib/patchNotes.ts` | Patch notes entries and the seen flag (localStorage) |
 | `src/lib/estimate.ts` | The time estimate every task editor shows: `estimateTask()` for any draft, and the rules of thumb for the tasks of skill |
@@ -58,6 +60,7 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/flatTiles.ts` | Finds the near-uniform tiles of an image, for the sliding and rotate puzzles' hints |
 | `src/components/TaskEditor.tsx` | Modal editor for a single `TaskDraft` |
 | `src/components/FlowBuilder.tsx` | Full flow design UI: task list, pools, loops, share/import |
+| `src/components/BotPicker.tsx` | The dialog a session is asked of a bot in |
 | `src/components/TaskRunner.tsx` | Renders the current live task from a `TaskSpec` |
 | `src/components/TimedWait.tsx` | The countdown shared by the `wait` task and the wheel of fortune |
 
@@ -284,6 +287,22 @@ The design is saved by `useFlowDesign` on every change and restored at mount:
 - A lock never reads the saved design: it runs from the `TaskSpec[]` in its own record
 
 The `AddMenu` button opens a dialog with every task (and, where allowed, pool and loop) as a large tile in a grid. The grid is sized so that nothing needs scrolling to: five columns on a desktop, smaller tiles in a short window, and two columns of rows on a phone. Check those three when a task is added. The dialog is rendered into the body with `createPortal`, so the list it is opened from can't clip it. A tile's icon and name are the two halves of its `KIND_LABEL`, split at the first space.
+
+### Bots
+
+"Ask a bot…" in the flow builder opens `BotPicker`. A bot designs a session and hands it over **sealed**: an ordinary assignment (`SharedConfig`) with `hideConfig: true` and a `bot` tag (`BotTag`: who, which gender, the mood, what it said, the time asked for). So a bot's session runs through everything a share code does, and the loaded-assignment view shows it with the bot's banner in place of the plain one. Everything about the bots lives in `src/lib/bots.ts`:
+- There are ten (`BOTS`): the Gambler, the Drill Sergeant, the Puzzler, the Tease, the Monk, the Warden, the Softie, the Gremlin, the Punisher and the Jester. The Gremlin has no favourites at all (an empty `taste`). The picker shows them as a grid of cards, five to a row on a desktop (two rows, which fit an 800-pixel-tall window without scrolling) and one to a row on a phone: check both when a bot is added.
+- A mood's `id` is stored and never shown, and a test checks that no mood id of any bot turns up as a word in the picker. So pick an id that no line or blurb uses (the Tease's lighter mood is `coy`, because the Jester's blurb says "playful") A bot is a **taste** (how much it favours the tasks it likes best, and how much every other task: `other`), a **temper** (`harsh`, `secret`, `range`: how strict the settings are, how much is hidden, how wide the ranges are) and an **attitude to time** (`lean`, `spread`)
+- **The time asked for is a suggestion.** `botTarget` picks what the bot aims for inside its band (`timeBand`), and the session is then filled to that. The user is never told the target, nor how a bot treats the time: a bot's description in the picker (`blurb`) says what it likes to set and how, and nothing about time. The max session time is the user's own and sits outside the assignment, so no bot can touch it: it is the one guarantee a sealed session has, which is why the picker shows its controls and warns while it is off
+- **A taste is a preference, never a limit.** `botTaste` gives every task in `BOT_KINDS` a weight for a bot in a mood, and none is ever zero: any bot may set any task, only less often the ones it has no taste for. Don't bring back a list of tasks a bot is held to
+- **A mood** (`BotMood`, three per bot) is laid over all of that for one session: it scales the time, shifts the temper, multiplies the taste (`taste` for the tasks it names, `other` for the rest), and can swap the shapes. **A mood is never named to the user.** What the bot says (`moodLine`) is the only hint, and a bot that `bluffs` (the Tease) may say a line of any of its moods
+- **A mood is settled before a session is asked for, and held** (`botPrefs.ts`): `openBotPrefs()` draws a mood for every bot that has none when the picker opens, and it lasts until that bot's session is locked (`releaseMood`, called from `App`) or for `MOOD_HOLD_MS`. Don't draw it at the moment of asking: sending a session back would then be a way to fish for a kinder one. The preferences are stored in the share-code encoding, so a mood can't be read off localStorage
+- The gender picker (`BOT_GENDERS`: women, men, neither) changes the bots' names and nothing else. What a bot says is in the first person, so no line needs a pronoun: keep it that way
+- **A session is built by filling time** (`botSession`). A shape is drawn (one task, a ladder, a mix, pools, a loop), and each task is sized to its share of what is left (`fill`), so one that came out long or short is made up for by the next. A task is sized through its `Sizer`: one open setting (pieces, wins, seconds), searched until `expectedMs` is nearest the time wanted. A session that still comes out short is topped up with more tasks
+- The time a bot counts a task as comes from `estimateTask()`, so a bot needs nothing new when an estimate changes. **A new task kind needs a case in `sizer()` and a place in `BOT_KINDS`**; every bot then sets it now and then, and it goes in a bot's taste if that bot should favour it
+- Hold still is never set (it is not in `BOT_KINDS`): it needs a camera, and a sealed session can't ask for one before it starts
+- Everything is a function of the generator passed in, so a test replays a session from a seed. `bots.test.ts` runs every bot in every mood over many seeds and lengths, and checks that each session survives `normalizeFlow()`, can be expanded, and lands within 30% of the time the bot aimed for
+- **A bot's session borrows the builder.** `useFlowDesign` sets the user's own design aside when one is loaded (`own`, saved with the current design) and puts it back when the session is sent back or locked. It brings no image pools, so it plays on the ones the user has switched on. A tag that names no bot there is (`readBotTag`) is dropped, and the session is then a plain assignment
 
 ### Task editor
 

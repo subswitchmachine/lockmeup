@@ -1,3 +1,4 @@
+import { readBotTag } from './bots'
 import { decodeAny, encodeAny, type SharedConfig } from './shareConfig'
 import {
   fillDefaults,
@@ -28,8 +29,21 @@ export interface CurrentDesign {
    */
   knownPools: string[] | null
   maxTotal: MaxTotalDraft
-  /** The assignment loaded from a share code, if one is. */
+  /** The assignment loaded from a share code or made by a bot, if one is. */
   loaded: SharedConfig | null
+  /**
+   * The user's own design, set aside while a bot's session is loaded in its
+   * place, and put back when that session is cleared or locked. Absent on
+   * designs saved before the bots, and whenever no bot's session is loaded.
+   */
+  own?: OwnDesign | null
+}
+
+/** The part of a design that a bot's session takes the place of. */
+export interface OwnDesign {
+  items: FlowItem[]
+  hideMode: HideMode
+  shuffle: boolean
 }
 
 const KEY = 'lockmeup:current-design'
@@ -43,6 +57,7 @@ export const DEFAULT_MAX_TOTAL: MaxTotalDraft = {
 }
 
 const HIDE_MODES: HideMode[] = ['show', 'hide-random', 'hide-all']
+const hideModeOf = (v: unknown): HideMode => (HIDE_MODES.includes(v as HideMode) ? (v as HideMode) : 'show')
 
 const strings = (v: unknown): string[] | null =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null
@@ -62,30 +77,40 @@ export function loadCurrentDesign(): CurrentDesign | null {
     let loaded: SharedConfig | null = null
     const config = saved.loaded as Record<string, unknown> | null | undefined
     if (config && config.v === 1 && typeof config.name === 'string' && Array.isArray(config.items)) {
+      const bot = readBotTag(config.bot)
       loaded = {
         v: 1,
         name: config.name,
         hideConfig: config.hideConfig === true,
         items: normalizeFlow(config.items),
-        hideMode: HIDE_MODES.includes(config.hideMode as HideMode)
-          ? (config.hideMode as HideMode)
-          : 'show',
+        hideMode: hideModeOf(config.hideMode),
         shuffle: config.shuffle === true,
         ...(strings(config.pools) ? { pools: strings(config.pools)! } : {}),
+        ...(bot ? { bot } : {}),
+      }
+    }
+
+    // Only a bot's session sets a design aside, so without one there is none to keep.
+    let own: OwnDesign | null = null
+    const aside = saved.own as Record<string, unknown> | null | undefined
+    if (loaded?.bot && aside && Array.isArray(aside.items)) {
+      own = {
+        items: normalizeFlow(aside.items),
+        hideMode: hideModeOf(aside.hideMode),
+        shuffle: aside.shuffle === true,
       }
     }
 
     return {
       // With an assignment loaded, the builder's flow is the assignment's.
       items: loaded ? loaded.items : normalizeFlow(saved.items),
-      hideMode: HIDE_MODES.includes(saved.hideMode as HideMode)
-        ? (saved.hideMode as HideMode)
-        : 'show',
+      hideMode: hideModeOf(saved.hideMode),
       shuffle: saved.shuffle === true,
       pools: strings(saved.pools) ?? [],
       knownPools: strings(saved.knownPools),
       maxTotal: fillDefaults(DEFAULT_MAX_TOTAL, saved.maxTotal) as MaxTotalDraft,
       loaded,
+      ...(own ? { own } : {}),
     }
   } catch {
     return null // unreadable, or storage is unavailable: start from the default

@@ -163,6 +163,42 @@ describe('FlowBuilder', () => {
     expect(screen.queryByRole('button', { name: /\+ Add/ })).toBeNull()
   })
 
+  describe('a bot', () => {
+    it('is asked from the design view, and its session is loaded sealed', () => {
+      const item: FlowItem = { id: newFlowId(), type: 'task', task: newDraft('wait') }
+      render(<Harness initialItems={[item]} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Ask a bot…' }))
+      expect(screen.getByRole('dialog', { name: 'Ask a bot for a session' })).toBeTruthy()
+
+      fireEvent.click(screen.getByRole('button', { name: /Ada/ }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByText('Ada the Puzzler')).toBeTruthy()
+      expect(screen.getByText(/Sealed session · you asked for about 30 min/)).toBeTruthy()
+      // Nothing of what is in it: no task list, and no builder to open it in.
+      expect(document.querySelector('.flow-list')).toBeNull()
+      expect(screen.queryByRole('button', { name: /\+ Add/ })).toBeNull()
+    })
+
+    it('shows what the bot said, and can be sent back', () => {
+      const config: SharedConfig = {
+        v: 1,
+        name: 'Dorian the Tease',
+        hideConfig: true,
+        items: [{ id: newFlowId(), type: 'task', task: newDraft('wait') } as FlowItem],
+        hideMode: 'hide-all',
+        shuffle: true,
+        bot: { id: 'tease', gender: 'male', mood: 'cruel', line: 'Done before you know it.', suggestedMs: 3_600_000 },
+      }
+      render(<Harness loadedConfig={config} />)
+      expect(screen.getByText('Dorian the Tease')).toBeTruthy()
+      expect(screen.getByText('Done before you know it.')).toBeTruthy()
+      expect(screen.getByText(/you asked for about 60 min/)).toBeTruthy()
+      expect(screen.queryByText('cruel')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Send back' }))
+      expect(screen.queryByText('Dorian the Tease')).toBeNull()
+    })
+  })
+
   it('decodes a pasted config from the import section', async () => {
     render(<Harness />)
     // Find the Import section toggle (it might be a button or a details). Try

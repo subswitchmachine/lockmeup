@@ -17,6 +17,7 @@ import {
 import { newLoop, newPoolChild, type TaskKind } from './flowModel'
 import { ReadOnlyFlowItem, ReadOnlyOptions } from './FlowReadOnly'
 import { AddMenu } from './AddMenu'
+import { BotPicker } from './BotPicker'
 import { ChildEditor, LoopEditor } from './FlowItemEditors'
 import { flushPendingEdits, move, type RowCtrl } from '../lib/flowUtils'
 import {
@@ -29,6 +30,9 @@ import { TaskEditor } from './TaskEditor'
 import { useImagePools } from '../hooks/useImagePools'
 import { importImageFolder, removeImagePool } from '../lib/imageLibrary'
 import { buildShareUrl, decodeConfig, encodeConfig, type SharedConfig } from '../lib/shareConfig'
+import { BOTS, botFullName } from '../lib/bots'
+import { openBotPrefs, type BotPrefs } from '../lib/botPrefs'
+import { roughDuration } from '../lib/time'
 import {
   deleteDesign,
   formatDesignAge,
@@ -105,6 +109,8 @@ export function FlowBuilder({
   // Which destination the user is heading to (capture a photo vs. start with no
   // photo) — non-null while the "no max session time" confirm is showing.
   const [noMaxConfirm, setNoMaxConfirm] = useState<'capture' | 'nophoto' | null>(null)
+  // Non-null while the bot picker is open: the bots' moods as they stood when it opened.
+  const [botPrefs, setBotPrefs] = useState<BotPrefs | null>(null)
 
   const { pools: allPoolNames, customPools } = useImagePools()
   // Shares carry pool *names* only, not image data — a design drawing from a
@@ -336,15 +342,32 @@ export function FlowBuilder({
 
   // ── Loaded-config (read-only) view ───────────────────────────────────────
   if (loadedConfig) {
+    const bot = loadedConfig.bot
     return (
       <div className="panel flow-builder">
-        <div className="loaded-config-banner">
-          <div>
-            <strong className="loaded-config-name">{loadedConfig.name}</strong>
-            <span className="loaded-config-label">Loaded assignment</span>
+        {bot ? (
+          <div className="loaded-config-banner bot-banner">
+            <span className="bot-banner-icon" aria-hidden="true">
+              {BOTS[bot.id].icon}
+            </span>
+            <div className="bot-banner-text">
+              <strong className="loaded-config-name">{botFullName(bot.id, bot.gender)}</strong>
+              <span className="loaded-config-label">
+                Sealed session · you asked for about {roughDuration(bot.suggestedMs)}
+              </span>
+              {bot.line && <q className="bot-banner-line">{bot.line}</q>}
+            </div>
+            <button type="button" onClick={onClearConfig}>Send back</button>
           </div>
-          <button type="button" onClick={onClearConfig}>Clear</button>
-        </div>
+        ) : (
+          <div className="loaded-config-banner">
+            <div>
+              <strong className="loaded-config-name">{loadedConfig.name}</strong>
+              <span className="loaded-config-label">Loaded assignment</span>
+            </div>
+            <button type="button" onClick={onClearConfig}>Clear</button>
+          </div>
+        )}
 
         {!loadedConfig.hideConfig && (
           <>
@@ -411,9 +434,14 @@ export function FlowBuilder({
           </div>
         </div>
       ) : (
-        <button type="button" className="share-import-btn" onClick={() => setImportOpen(true)}>
-          Load assignment…
-        </button>
+        <div className="flow-sources">
+          <button type="button" className="share-import-btn" onClick={() => setImportOpen(true)}>
+            Load assignment…
+          </button>
+          <button type="button" className="share-import-btn" onClick={() => setBotPrefs(openBotPrefs())}>
+            Ask a bot…
+          </button>
+        </div>
       )}
 
       <ol className="flow-list">
@@ -688,6 +716,15 @@ export function FlowBuilder({
           initial={editor.draft}
           onSave={(d) => { editor.save(d); setEditor(null) }}
           onCancel={() => setEditor(null)}
+        />
+      )}
+      {botPrefs && (
+        <BotPicker
+          initial={botPrefs}
+          maxTime={maxTotalSection}
+          maxTimeOn={maxTotal.enabled}
+          onPick={(config) => { setBotPrefs(null); onLoadConfig(config) }}
+          onClose={() => setBotPrefs(null)}
         />
       )}
       {confirmModal}
