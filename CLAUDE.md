@@ -283,7 +283,7 @@ The design is saved by `useFlowDesign` on every change and restored at mount:
 - The image pools switched on are saved along with every pool that existed at the time (`knownPools`). That is how `reconcilePools()` tells a pool added since (switched on) from one the user switched off (left off)
 - A lock never reads the saved design: it runs from the `TaskSpec[]` in its own record
 
-The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBoundingClientRect()` at open time — this is intentional to prevent clipping at the bottom of the viewport.
+The `AddMenu` button opens a dialog with every task (and, where allowed, pool and loop) as a large tile in a grid. The grid is sized so that nothing needs scrolling to: five columns on a desktop, smaller tiles in a short window, and two columns of rows on a phone. Check those three when a task is added. The dialog is rendered into the body with `createPortal`, so the list it is opened from can't clip it. A tile's icon and name are the two halves of its `KIND_LABEL`, split at the first space.
 
 ### Task editor
 

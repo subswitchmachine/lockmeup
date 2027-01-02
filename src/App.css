@@ -3672,53 +3672,147 @@
   border-color: var(--accent-border);
 }
 
-.flow-add-dropdown {
-  position: fixed;
-  z-index: 200;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  min-width: 190px;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
+/* The dialog the Add button opens: every task as a large tile in a grid. */
+.modal.add-picker {
+  max-width: 780px;
 }
 
-.flow-add-group {
+.add-picker:focus {
+  outline: none;
+}
+
+/* The title, with the button that closes the dialog at its right. */
+.add-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.add-picker-head .modal-title {
+  margin-bottom: 0;
+}
+
+.add-picker-close {
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.add-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.add-group {
   font-size: 11px;
   font-weight: 600;
   color: var(--text);
-  opacity: 0.5;
+  opacity: 0.6;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  padding: 6px 8px 3px;
   margin: 0;
 }
 
-.flow-add-item {
-  text-align: left;
-  border: none;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text-h);
-  padding: 7px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  width: 100%;
+.add-grid + .add-group {
+  margin-top: 8px;
 }
 
-.flow-add-item:hover {
+.add-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 10px;
+}
+
+.add-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 96px;
+  padding: 14px 8px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.add-tile:hover,
+.add-tile:focus-visible {
   background: var(--accent-bg);
-  border-color: transparent;
+  border-color: var(--accent-border);
 }
 
-.flow-add-divider {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 0;
+.add-tile-icon {
+  font-size: 34px;
+  line-height: 1;
+}
+
+/* A short window, such as a small laptop's: smaller tiles, so the grid still fits without scrolling. */
+@media (max-height: 800px) {
+  .add-picker-body {
+    gap: 8px;
+  }
+  .add-grid {
+    gap: 8px;
+  }
+  .add-tile {
+    gap: 4px;
+    min-height: 66px;
+    padding: 8px;
+  }
+  .add-tile-icon {
+    font-size: 26px;
+  }
+}
+
+/* On a phone: two columns of rows, icon beside name, so the names stay a readable size. */
+@media (max-width: 600px) {
+  .add-picker-body {
+    gap: 6px;
+  }
+  .add-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .add-tile {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 40px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    text-align: left;
+  }
+  .add-tile-icon {
+    flex: none;
+    width: 26px;
+    font-size: 22px;
+    text-align: center;
+  }
+}
+
+/* The narrowest phones: the longest names still fit their tile. */
+@media (max-width: 360px) {
+  .add-tile {
+    gap: 6px;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .add-tile-icon {
+    width: 22px;
+    font-size: 20px;
+  }
+  .add-tile-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* A task row in the flow list: click to open the editor modal. */

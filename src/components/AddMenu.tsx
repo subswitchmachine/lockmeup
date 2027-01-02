@@ -1,11 +1,30 @@
-import { useState, useRef, useEffect, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { KIND_LABEL, type TaskKind } from './flowModel'
 
+/** Splits a label such as "🧩 Puzzle" into its icon and its name. */
+function labelParts(label: string): { icon: string; name: string } {
+  const at = label.indexOf(' ')
+  return at < 0 ? { icon: '', name: label } : { icon: label.slice(0, at), name: label.slice(at + 1) }
+}
+
+function Tile({ label, onPick }: { label: string; onPick: () => void }) {
+  const { icon, name } = labelParts(label)
+  return (
+    <button type="button" className="add-tile" onClick={onPick}>
+      <span className="add-tile-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="add-tile-name">{name}</span>
+    </button>
+  )
+}
+
 /**
- * "+ Add" dropdown used throughout the flow builder to append a task (and,
- * where allowed, a pool or loop group). The menu is positioned with fixed
- * coordinates computed from the trigger's rect at open time so it isn't clipped
- * at the bottom of the viewport.
+ * "+ Add" button used throughout the flow builder to append a task (and, where
+ * allowed, a pool or loop group). It opens a dialog with every choice as a
+ * large tile in a grid, so nothing has to be scrolled to on a normal screen.
+ * The dialog is rendered into the body, clear of the list it was opened from.
  */
 export function AddMenu({
   onAdd,
@@ -17,31 +36,27 @@ export function AddMenu({
   allowLoop?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const [dropdownStyle, setDropdownStyle] = useState<CSSProperties>({})
-  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const groups = Boolean(allowPool || allowLoop)
+
+  /** Closes without a choice, and hands the focus back to the button. */
+  const cancel = () => {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
 
   useEffect(() => {
     if (!open) return
-    const handler = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false)
+    // Focus goes to the dialog, not a tile: a focused tile would look chosen.
+    dialogRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancel()
     }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [open])
-
-  const toggle = () => {
-    if (!open && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect()
-      const maxH = Math.min(320, window.innerHeight * 0.65)
-      const spaceBelow = window.innerHeight - rect.bottom - 8
-      if (spaceBelow >= 120) {
-        setDropdownStyle({ top: rect.bottom + 4, left: rect.left, maxHeight: Math.min(maxH, spaceBelow) })
-      } else {
-        setDropdownStyle({ bottom: window.innerHeight - rect.top + 4, left: rect.left, maxHeight: Math.min(maxH, rect.top - 8) })
-      }
-    }
-    setOpen((o) => !o)
-  }
 
   const select = (v: string) => {
     setOpen(false)
@@ -49,36 +64,57 @@ export function AddMenu({
   }
 
   return (
-    <div ref={containerRef} className="flow-add-menu">
-      <button type="button" className="flow-add-trigger" onClick={toggle}>
-        + Add {open ? '▴' : '▾'}
+    <div className="flow-add-menu">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="flow-add-trigger"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        + Add
       </button>
-      {open && (
-        <div className="flow-add-dropdown" style={dropdownStyle}>
-          <p className="flow-add-group">Tasks</p>
-          {(Object.keys(KIND_LABEL) as TaskKind[]).map((k) => (
-            <button key={k} type="button" className="flow-add-item" onClick={() => select(k)}>
-              {KIND_LABEL[k]}
-            </button>
-          ))}
-          {(allowPool || allowLoop) && (
-            <>
-              <div className="flow-add-divider" />
-              <p className="flow-add-group">Groups</p>
-              {allowPool && (
-                <button type="button" className="flow-add-item" onClick={() => select('pool')}>
-                  🎲 Pool
+      {open &&
+        createPortal(
+          <div className="modal-backdrop" onClick={cancel}>
+            <div
+              ref={dialogRef}
+              className="modal add-picker"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
+              tabIndex={-1}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="add-picker-head">
+                <h2 className="modal-title" id={titleId}>
+                  {groups ? 'Add a task or a group' : 'Add a task'}
+                </h2>
+                <button type="button" className="add-picker-close" aria-label="Cancel" onClick={cancel}>
+                  ✕
                 </button>
-              )}
-              {allowLoop && (
-                <button type="button" className="flow-add-item" onClick={() => select('loop')}>
-                  🔁 Loop
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
+              </div>
+              <div className="add-picker-body">
+                {groups && <h3 className="add-group">Tasks</h3>}
+                <div className="add-grid">
+                  {(Object.keys(KIND_LABEL) as TaskKind[]).map((k) => (
+                    <Tile key={k} label={KIND_LABEL[k]} onPick={() => select(k)} />
+                  ))}
+                </div>
+                {groups && (
+                  <>
+                    <h3 className="add-group">Groups</h3>
+                    <div className="add-grid">
+                      {allowPool && <Tile label="🎲 Pool" onPick={() => select('pool')} />}
+                      {allowLoop && <Tile label="🔁 Loop" onPick={() => select('loop')} />}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

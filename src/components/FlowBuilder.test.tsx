@@ -116,7 +116,7 @@ describe('FlowBuilder', () => {
     render(<Harness />)
     // The first "+ Add" button is the top-level one.
     fireEvent.click(screen.getAllByRole('button', { name: /\+ Add/ })[0])
-    fireEvent.click(screen.getByText('⏱ Wait'))
+    fireEvent.click(screen.getByRole('button', { name: 'Wait' }))
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Wait' })).toBeTruthy()
   })
@@ -124,7 +124,7 @@ describe('FlowBuilder', () => {
   it('adds a task row to the list after saving the editor', () => {
     render(<Harness />)
     fireEvent.click(screen.getAllByRole('button', { name: /\+ Add/ })[0])
-    fireEvent.click(screen.getByText('⏱ Wait'))
+    fireEvent.click(screen.getByRole('button', { name: 'Wait' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     // The list now has a row for the wait task.
     expect(screen.getByText('Edit ▸')).toBeTruthy()

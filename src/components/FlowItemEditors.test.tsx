@@ -205,7 +205,7 @@ describe('LoopEditor', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: /\+ Add/ }))
-    fireEvent.click(screen.getByText('🎲 Pool'))
+    fireEvent.click(screen.getByRole('button', { name: 'Pool' }))
     expect(onChange).toHaveBeenCalled()
     const next = onChange.mock.calls[0][0]
     expect(next.children).toHaveLength(2)
