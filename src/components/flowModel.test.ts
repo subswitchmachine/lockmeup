@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { presetFaces } from '../lib/slots'
 import { newDraft, newFlowId, type TaskDraft } from '../lib/tasks'
 import {
   HIDE_MODE_LABEL,
@@ -157,18 +158,28 @@ describe('summarize', () => {
     expect(summarize(draft)).toBe('random difficulty')
   })
 
-  it('summarises a slots draft by jackpots and faces', () => {
-    expect(summarize(newDraft('slots'))).toBe('1 jackpot · 5 faces')
+  it('summarises a slots draft by its goal, its wheel, its keys and its skulls', () => {
+    expect(summarize(newDraft('slots'))).toBe('500 points · fair wheel · sticky keys')
     const draft: TaskDraft = {
       ...newDraft('slots'),
-      jackpotsRandom: true,
-      minJackpots: 1,
-      maxJackpots: 3,
-      facesRandom: true,
-      minFaces: 5,
-      maxFaces: 8,
+      goalRandom: true,
+      minGoal: 200,
+      maxGoal: 800,
+      faces: presetFaces('cruel', false),
+      sticky: false,
+      takeAll: true,
     }
-    expect(summarize(draft)).toBe('1–3 jackpots · 5–8 faces')
+    expect(summarize(draft)).toBe('200–800 points · cruel wheel · three skulls take all')
+    const own: TaskDraft = { ...draft, faces: { ...presetFaces('cruel', false), cherry: 9 } }
+    expect(summarize(own)).toBe('200–800 points · custom wheel of 22 · three skulls take all')
+  })
+
+  it('summarises a slots draft by the goal as it will be played', () => {
+    const long: TaskDraft = { ...newDraft('slots'), minGoal: 15_000, maxGoal: 15_000 }
+    expect(summarize(long)).toBe('15000 points · fair wheel · sticky keys')
+    // Out of the wheel's reach, as only a share code can bring it.
+    const over: TaskDraft = { ...newDraft('slots'), minGoal: 900_000, maxGoal: 900_000 }
+    expect(summarize(over)).toBe('20000 points · fair wheel · sticky keys')
   })
 
   it('summarises a scratch card draft by wins, odds, marks and the coin', () => {

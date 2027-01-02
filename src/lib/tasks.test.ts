@@ -24,6 +24,7 @@ import {
   type Punishment,
   type TaskDraft,
 } from './tasks'
+import { presetFaces, presetRules, slotReach, slotRules } from './slots'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -332,60 +333,63 @@ describe('draftToSpec', () => {
     }
   })
 
-  it('resolves a slots draft to fixed faces and jackpots, with one image per image face', () => {
+  it('resolves a slots draft to a goal, the rules of its wheel and a picture per symbol', () => {
     const spec = draftToSpec(newDraft('slots'))
     expect(spec.kind).toBe('slots')
-    if (spec.kind === 'slots') {
-      expect(spec.faces).toBe(5)
-      expect(spec.jackpots).toBe(1)
+    if (spec.kind === 'slots' && 'rules' in spec) {
+      expect(spec.goal).toBe(500)
+      expect(spec.rules).toEqual(presetRules('fair', true))
       expect(spec.random).toBe(false)
-      // One face is the key; the rest are images, as far as the pool stretches.
+      // One picture per symbol, as far as the pool stretches.
       expect(spec.imageIds.length).toBeGreaterThanOrEqual(1)
-      expect(spec.imageIds.length).toBeLessThanOrEqual(4)
+      expect(spec.imageIds.length).toBeLessThanOrEqual(7)
       expect(new Set(spec.imageIds).size).toBe(spec.imageIds.length)
+    } else {
+      expect.unreachable('a new slot machine has rules')
     }
   })
 
-  it('draws slots faces and jackpots from their ranges', () => {
-    const draft: TaskDraft = {
-      ...newDraft('slots'),
-      jackpotsRandom: true,
-      minJackpots: 2,
-      maxJackpots: 4,
-      facesRandom: true,
-      minFaces: 3,
-      maxFaces: 6,
-    }
+  it('draws the slots goal from its range', () => {
+    const draft: TaskDraft = { ...newDraft('slots'), goalRandom: true, minGoal: 200, maxGoal: 400 }
     for (let i = 0; i < 50; i++) {
       const spec = draftToSpec(draft)
-      if (spec.kind === 'slots') {
-        expect(spec.faces).toBeGreaterThanOrEqual(3)
-        expect(spec.faces).toBeLessThanOrEqual(6)
-        expect(spec.jackpots).toBeGreaterThanOrEqual(2)
-        expect(spec.jackpots).toBeLessThanOrEqual(4)
+      if (spec.kind === 'slots' && 'rules' in spec) {
+        expect(spec.goal).toBeGreaterThanOrEqual(200)
+        expect(spec.goal).toBeLessThanOrEqual(400)
         expect(spec.random).toBe(true)
       }
     }
   })
 
-  it('marks slots as random only when the jackpot count is a range', () => {
-    const draft: TaskDraft = { ...newDraft('slots'), facesRandom: true, minFaces: 3, maxFaces: 6 }
-    const spec = draftToSpec(draft)
-    if (spec.kind === 'slots') expect(spec.random).toBe(false)
+  it('gives slots the wheel, the keys and the skull rule chosen', () => {
+    const faces = { cherry: 6, bell: 0, star: 0, diamond: 2, seven: 0, key: 2, skull: 1 }
+    const spec = draftToSpec({ ...newDraft('slots'), faces, sticky: false, takeAll: true })
+    if (spec.kind === 'slots' && 'rules' in spec) {
+      expect(spec.rules).toEqual(slotRules(faces, false, true))
+      expect(spec.rules.reel).toHaveLength(11)
+      expect(spec.rules.bust).toBe('all')
+    } else {
+      expect.unreachable('a new slot machine has rules')
+    }
   })
 
   it('clamps slots values a share code could carry', () => {
-    const draft: TaskDraft = {
+    const fair = presetRules('fair', true)
+    // A goal the wheel would never get to is brought down to one it can.
+    const over = draftToSpec({ ...newDraft('slots'), minGoal: 1e9, maxGoal: 1e9 })
+    if (over.kind === 'slots' && 'rules' in over) expect(over.goal).toBe(slotReach(fair))
+    // A wheel that can't pay would make a lock that can't end: it gets the fair one.
+    const dead = {
       ...newDraft('slots'),
-      minFaces: 500,
-      maxFaces: 500,
-      minJackpots: 0,
-      maxJackpots: 0,
-    }
-    const spec = draftToSpec(draft)
-    if (spec.kind === 'slots') {
-      expect(spec.faces).toBe(20)
-      expect(spec.jackpots).toBe(1)
+      faces: { skull: 400 },
+      sticky: 'always',
+    } as unknown as TaskDraft
+    const spec = draftToSpec(dead)
+    if (spec.kind === 'slots' && 'rules' in spec) {
+      expect(spec.rules).toEqual(fair)
+      expect(spec.goal).toBe(500)
+    } else {
+      expect.unreachable('a new slot machine has rules')
     }
   })
 
@@ -1024,6 +1028,68 @@ describe('normalizeFlow', () => {
         slideshow: { enabled: false, interval: 'medium' },
       },
     })
+  })
+
+  it('turns a slot machine of jackpots and faces into one with a point goal', () => {
+    // As saved by a version from before the point goal: 125 spins a jackpot.
+    const old = {
+      kind: 'slots',
+      jackpotsRandom: false,
+      minJackpots: 1,
+      maxJackpots: 1,
+      facesRandom: false,
+      minFaces: 5,
+      maxFaces: 5,
+    }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: old }])
+    expect(item).toMatchObject({ type: 'task' })
+    if (item.type !== 'task') return
+    expect(item.task).toEqual({
+      kind: 'slots',
+      goalRandom: false,
+      minGoal: 750,
+      maxGoal: 750,
+      faces: presetFaces('fair', true),
+      sticky: true,
+      takeAll: false,
+    })
+    // What it resolves to can be played.
+    const spec = draftToSpec(item.task)
+    expect(spec).toMatchObject({ kind: 'slots', goal: 750, rules: presetRules('fair', true) })
+  })
+
+  it('keeps an old slot machine\'s range as a range of goals', () => {
+    const old = {
+      kind: 'slots',
+      jackpotsRandom: true,
+      minJackpots: 1,
+      maxJackpots: 3,
+      facesRandom: false,
+      minFaces: 4,
+      maxFaces: 4,
+    }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: old }])
+    if (item.type !== 'task' || item.task.kind !== 'slots') return expect.unreachable()
+    expect(item.task).toMatchObject({ goalRandom: true, minGoal: 400, maxGoal: 1150 })
+  })
+
+  it('leaves a slot machine with a point goal as it is', () => {
+    const draft = {
+      ...newDraft('slots'),
+      minGoal: 80,
+      maxGoal: 80,
+      faces: { ...presetFaces('cruel', false), skull: 5 },
+      sticky: false,
+      takeAll: true,
+    }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: draft }])
+    expect(item).toMatchObject({ task: draft })
+  })
+
+  it('fills in the faces a saved slot machine lacks', () => {
+    const draft = { ...newDraft('slots'), faces: { cherry: 9, skull: 0 } }
+    const [item] = normalizeFlow([{ id: 'f1', type: 'task', task: draft }])
+    expect(item).toMatchObject({ task: { faces: { ...presetFaces('fair', true), cherry: 9, skull: 0 } } })
   })
 
   it('fills in a nested record that is only half there', () => {

@@ -11,6 +11,7 @@ import { mazeSummary } from '../lib/maze'
 import { minesLayout, minesSummary } from '../lib/mines'
 import { clampTurns, pigSummary, pigTarget } from '../lib/pig'
 import { scratchSummary } from '../lib/scratch'
+import { clampGoal, draftRules, slotsSummary } from '../lib/slots'
 import { wedgeCount } from '../lib/wheel'
 
 /**
@@ -101,12 +102,13 @@ export function summarize(d: TaskDraft): string {
     }
     case 'steady':
       return d.random ? 'random difficulty' : d.difficulty
-    case 'slots':
-      return (
-        rng(d.minJackpots, d.maxJackpots, d.maxJackpots === 1 ? 'jackpot' : 'jackpots') +
-        ' · ' +
-        rng(d.minFaces, d.maxFaces, 'faces')
-      )
+    case 'slots': {
+      // The goal as it will be played: a wheel takes only so high a goal.
+      const rules = draftRules(d)
+      const lo = clampGoal(Math.min(d.minGoal, d.maxGoal), rules)
+      const hi = clampGoal(Math.max(d.minGoal, d.maxGoal), rules)
+      return `${rng(lo, hi, hi === 1 ? 'point' : 'points')} · ${slotsSummary(rules)}`
+    }
     case 'wheel': {
       const parts = [
         rng(d.minSpins, d.maxSpins, d.maxSpins === 1 ? 'spin' : 'spins'),

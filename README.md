@@ -37,7 +37,7 @@ You use lockmeup at your own risk.
 | 👆 Tap | Tap a button on cue within a time window |
 | 🧠 Sequence | Watch tiles light up in a sequence, then reproduce it |
 | ✋ Steady hand | Trace a path without touching the walls |
-| 🎰 Slot machine | Spin three wheels of images until three keys line up |
+| 🎰 Slot machine | Spin three wheels of pictures and line up their symbols for points, until you reach the goal |
 | 🎡 Wheel of fortune | Spin a wheel that adds time, multiplies it or grants another spin, then wait out the total |
 | ♠ Blackjack | Play blackjack against the dealer until enough hands are won |
 | 🎫 Scratch card | Scratch tickets to find their hidden marks until enough of them have won |

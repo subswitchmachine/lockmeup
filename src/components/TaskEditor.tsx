@@ -23,6 +23,7 @@ import {
   RangeInputs,
   UnitSelect,
 } from './flowControls'
+import { SlotPays } from './SlotPays'
 import { estimateTask, estimateText } from '../lib/estimate'
 import { flushPendingEdits } from '../lib/flowUtils'
 import {
@@ -73,7 +74,23 @@ import {
   pigTarget,
 } from '../lib/pig'
 import { ROTATE_SIZE_OPTIONS, clampRotateSize } from '../lib/rotate'
-import { SLOT_FACE_OPTIONS, clampFaces } from '../lib/slots'
+import {
+  SLOT_GLYPH,
+  SLOT_MAX_FACES,
+  SLOT_MAX_GOAL,
+  SLOT_MAX_SYMBOL_FACES,
+  SLOT_PRESETS,
+  SLOT_PRESET_LABEL,
+  SLOT_SYMBOLS,
+  SLOT_SYMBOL_NAME,
+  clampFaces,
+  facesTotal,
+  matchPreset,
+  presetFaces,
+  presetTakesAll,
+  slotRules,
+  slotsProblem,
+} from '../lib/slots'
 import {
   WHEEL_MAX_SEGMENTS,
   WHEEL_MAX_SPINS,
@@ -124,7 +141,7 @@ const KIND_DESC: Record<TaskDraft['kind'], string> = {
   tap: 'Tap a button each time it appears, before its window closes.',
   sequence: 'Watch tiles light up in order, then tap them back in the same order.',
   steady: 'Trace a path from start to end without touching the walls.',
-  slots: 'Spin three wheels until three keys line up. Pure luck.',
+  slots: 'Spin three wheels and line up symbols for points, until you reach the goal. Pure luck.',
   wheel: 'Spin a wheel, then wait out the time it gives you.',
   blackjack: 'Win hands of blackjack against the dealer. Hit, stand or double: a double counts twice.',
   scratch: 'Scratch tickets to find their marks. All keys wins a ticket; a cross loses it.',
@@ -209,6 +226,16 @@ export function TaskEditor({ initial, title, onSave, onCancel }: TaskEditorProps
 function isValid(draft: TaskDraft): boolean {
   if (draft.kind === 'typing') return draft.line.trim().length > 0
   if (draft.kind === 'wheel') return wheelProblem(draft.segments) === null
+  if (draft.kind === 'slots') {
+    return (
+      slotsProblem(
+        clampFaces(draft.faces),
+        draft.sticky !== false,
+        draft.takeAll === true,
+        Math.max(draft.minGoal, draft.maxGoal),
+      ) === null
+    )
+  }
   return true
 }
 
@@ -716,48 +743,8 @@ function Fields({
           />
         </>
       )
-    case 'slots': {
-      // A draft from a share code may carry a face count the dropdown lacks.
-      const minFaces = clampFaces(draft.minFaces)
-      const maxFaces = clampFaces(draft.maxFaces)
-      return (
-        <>
-          <CountField
-            label="Jackpots to win"
-            random={draft.jackpotsRandom}
-            min={draft.minJackpots}
-            max={draft.maxJackpots}
-            setRandom={(r) =>
-              onChange({
-                ...draft,
-                jackpotsRandom: r,
-                maxJackpots: r ? draft.maxJackpots : draft.minJackpots,
-              })
-            }
-            setSingle={(v) => onChange({ ...draft, minJackpots: v, maxJackpots: v })}
-            setMin={(v) =>
-              onChange({ ...draft, minJackpots: v, maxJackpots: Math.max(v, draft.maxJackpots) })
-            }
-            setMax={(v) =>
-              onChange({ ...draft, minJackpots: Math.min(v, draft.minJackpots), maxJackpots: v })
-            }
-          />
-          <CountField
-            label="Faces per wheel"
-            options={SLOT_FACE_OPTIONS}
-            random={draft.facesRandom}
-            min={minFaces}
-            max={maxFaces}
-            setRandom={(r) =>
-              onChange({ ...draft, facesRandom: r, minFaces, maxFaces: r ? maxFaces : minFaces })
-            }
-            setSingle={(v) => onChange({ ...draft, minFaces: v, maxFaces: v })}
-            setMin={(v) => onChange({ ...draft, minFaces: v, maxFaces: Math.max(v, maxFaces) })}
-            setMax={(v) => onChange({ ...draft, minFaces: Math.min(v, minFaces), maxFaces: v })}
-          />
-        </>
-      )
-    }
+    case 'slots':
+      return <SlotsFields draft={draft} onChange={onChange} />
     case 'wheel':
       return <WheelFields draft={draft} onChange={onChange} />
     case 'blackjack': {
@@ -1091,6 +1078,114 @@ function Fields({
         </>
       )
   }
+}
+
+type SlotsDraft = Extract<TaskDraft, { kind: 'slots' }>
+
+/**
+ * The slot machine's fields: the goal, and the wheel. The wheel is the faces
+ * each symbol has, set by hand or from a preset. A wheel takes only so high a
+ * goal, so the goal field stops at that.
+ */
+function SlotsFields({ draft, onChange }: { draft: SlotsDraft; onChange: (d: TaskDraft) => void }) {
+  // A draft from a share code may carry values the fields don't offer.
+  const faces = clampFaces(draft.faces)
+  const sticky = draft.sticky !== false
+  const takeAll = draft.takeAll === true
+  const total = facesTotal(faces)
+  const shown = (goal: number) =>
+    Math.max(1, Math.min(SLOT_MAX_GOAL, Number.isFinite(goal) ? Math.floor(goal) : 1))
+  const minGoal = shown(Math.min(draft.minGoal, draft.maxGoal))
+  const maxGoal = shown(Math.max(draft.minGoal, draft.maxGoal))
+  // Any goal goes, however long it takes, but not one the wheel's skulls keep out of reach.
+  const problem = slotsProblem(faces, sticky, takeAll, maxGoal)
+  const preset = matchPreset(faces, sticky)
+
+  return (
+    <>
+      <CountField
+        label="Points to reach"
+        limit={SLOT_MAX_GOAL}
+        random={draft.goalRandom}
+        min={minGoal}
+        max={maxGoal}
+        setRandom={(r) => onChange({ ...draft, goalRandom: r, minGoal, maxGoal: r ? maxGoal : minGoal })}
+        setSingle={(v) => onChange({ ...draft, minGoal: v, maxGoal: v })}
+        setMin={(v) => onChange({ ...draft, minGoal: v, maxGoal: Math.max(v, maxGoal) })}
+        setMax={(v) => onChange({ ...draft, minGoal: Math.min(v, minGoal), maxGoal: v })}
+      />
+      <ModalSection label="Wheel" />
+      <Row label="Start from">
+        {SLOT_PRESETS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            className="wheel-preset"
+            aria-pressed={preset === p && takeAll === presetTakesAll(p)}
+            onClick={() =>
+              onChange({ ...draft, faces: presetFaces(p, sticky), takeAll: presetTakesAll(p) })
+            }
+          >
+            {SLOT_PRESET_LABEL[p]}
+          </button>
+        ))}
+      </Row>
+      <Row label={`Faces (${total} a wheel)`}>
+        <div className="slots-faces">
+          {SLOT_SYMBOLS.map((symbol) => (
+            <label key={symbol} className="slots-face">
+              <span className={`slots-glyph ${symbol}`} aria-hidden="true">
+                {SLOT_GLYPH[symbol]}
+              </span>
+              {SLOT_SYMBOL_NAME[symbol][1]}
+              <NumberInput
+                value={faces[symbol]}
+                min={0}
+                // No more than the wheel can carry in all.
+                max={Math.min(SLOT_MAX_SYMBOL_FACES, faces[symbol] + SLOT_MAX_FACES - total)}
+                onChange={(v) => onChange({ ...draft, faces: { ...faces, [symbol]: v } })}
+              />
+            </label>
+          ))}
+        </div>
+      </Row>
+      <Row label="Keys">
+        <label className="modal-checkbox">
+          <input
+            type="checkbox"
+            checked={sticky}
+            onChange={(e) =>
+              onChange({
+                ...draft,
+                sticky: e.target.checked,
+                // A preset has a second key on each wheel when keys don't stick:
+                // a wheel that is still a preset stays that preset.
+                faces: preset ? presetFaces(preset, e.target.checked) : faces,
+              })
+            }
+          />
+          A key that lands stays for the next spin
+        </label>
+      </Row>
+      <Row label="Three skulls">
+        <label className="modal-checkbox">
+          <input
+            type="checkbox"
+            checked={takeAll}
+            onChange={(e) => onChange({ ...draft, takeAll: e.target.checked })}
+          />
+          Take every point, not half
+        </label>
+      </Row>
+      {total > 0 && (
+        <details className="slots-pays-details">
+          <summary>What the wheel pays</summary>
+          <SlotPays rules={slotRules(faces, sticky, takeAll)} />
+        </details>
+      )}
+      {problem && <p className="modal-validation">{problem}</p>}
+    </>
+  )
 }
 
 type WheelDraft = Extract<TaskDraft, { kind: 'wheel' }>

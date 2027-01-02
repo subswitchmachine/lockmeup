@@ -45,7 +45,8 @@ PreviewScreen (try a task without locking) is a full-screen takeover rendered be
 | `src/lib/patchNotes.ts` | Patch notes entries and the seen flag (localStorage) |
 | `src/lib/estimate.ts` | The time estimate every task editor shows: `estimateTask()` for any draft, and the rules of thumb for the tasks of skill |
 | `src/lib/puzzleImages.ts` | Registry of bundled images used by puzzle tasks |
-| `src/lib/slots.ts` | Slot machine odds, spin results and wheel geometry |
+| `src/lib/slots.ts` | Slot machine: the machines and what they pay, judging a line, playing a spin, reading a saved game, the editor's estimate, wheel geometry |
+| `src/lib/slotsLegacy.ts` | The first slot machine's rules, kept for locks made with it |
 | `src/lib/wheel.ts` | Wheel of fortune: building a wheel, drawing spins, totals, geometry, the editor's estimate |
 | `src/lib/blackjack.ts` | Blackjack: cards, hand values, playing a hand out of a shoe, what a hand is worth, the editor's estimate |
 | `src/lib/scratch.ts` | Scratch card: drawing a ticket, the grid that records what is scratched off, finding marks, the coin's speed limit, the editor's estimate |
@@ -117,7 +118,7 @@ log's duration). A reload carries on with the same wait.
 lock is shown. Each result carries the `index` of its task, and `SessionLog`
 pairs a result with `tasks[result.index]`. Results from older versions have no
 `index` and are paired in order, so keep that fallback. A task that can run
-across a reload (the wait, the wheel, blackjack, the scratch card, minesweeper, rotate the tiles, lights out, pig, the fog maze) reports its own elapsed time to
+across a reload (the wait, the wheel, the slot machine, blackjack, the scratch card, minesweeper, rotate the tiles, lights out, pig, the fog maze) reports its own elapsed time to
 `TaskRunner`, because the start `TaskRunner` takes at mount is lost with the page.
 
 ### Backward compatibility (IMPORTANT)
@@ -147,11 +148,29 @@ When in doubt, write a record with the old code path and confirm the new code ca
 
 ### Slot machine
 
-`SlotsTask` is pure luck, and the maths lives in `src/lib/slots.ts`:
-- Face 0 on every wheel is the jackpot (a drawn key); the other faces are pool images. A jackpot is 1 in faces³, so `draftToSpec` clamps the face count (2–20) because drafts can arrive through share codes
-- A spin's result is drawn when the spin starts; the animation only shows it. Timers bank the result, so a hidden tab (where `requestAnimationFrame` stops) still settles
-- The wheels follow the canvas-task pattern: animation state in refs, strip transforms written straight to the DOM each frame
-- Jackpots won and spins taken are saved through `taskProgressStore` after every spin, so a reload keeps them. Spins go in the session log through the optional `TaskResult.spins`
+`SlotsTask` is pure luck: three wheels, one line across the middle row, and a point goal. The maths lives in `src/lib/slots.ts`:
+- Every face of a wheel has a symbol: five that pay (cherry, bell, star, diamond, seven, worth more in that order), a key and a skull. **How many faces each symbol has is the user's to set** (`SlotFaces`, 0–12 of a symbol and 24 on a wheel at most, held to that by `clampFaces`). The editor offers three presets to start from (kind, fair, cruel: 16 faces, rarer symbols worth more, and one, two or three skulls). **Every face of one symbol shows the same picture**, so the spec holds seven pictures, one per symbol in the order of `SLOT_SYMBOLS` (never change that order). A badge on the face names the symbol, because a small pool makes symbols share a picture
+- A line pays for three of a symbol or for two anywhere on it (`judgeLine`). The key is wild, and three keys are the jackpot. Any skull voids the line and costs points; three take half the score, or all of it when the task is set that way (`takeAll` in the draft, `bust` in the rules; the cruel preset sets it). The score never goes below zero
+- Wins in a row multiply: ×2 for the second, ×3 from the third (`slotMultiplier`). A spin that pays nothing starts the run again. Losses are never multiplied
+- With sticky keys, a key that has just landed is held for one spin (`SlotGame.held`), unless it made the jackpot
+- **A machine is its rules** (`SlotRules`: the faces on a wheel and every pay), built by `draftRules()` at lock time and stored in the spec. The task plays by the stored rules alone, so changing a number in `slotRules` never changes a lock in progress
+- A preset without sticky keys has a second key on each wheel in place of a cherry (`presetFaces`), which makes it take about as many spins: a test holds the two within a quarter of each other. In the editor, switching sticky keys swaps a wheel that is still a preset for that preset's other form, and leaves a wheel of the user's own alone
+- **The goal is free, and a long lock is fine; a goal the wheel can't get to is refused** (`slotsProblem`). Three skulls take a share of the score, so a score climbs to where the wheel loses points as fast as it pays and stays about there: a goal past that level isn't further off, it is never reached. `slotReach` finds the level: what three runs in four reach within `REACH_SPINS` (20,000, many hours of spinning), found by playing the machine with a seeded generator and kept per rules. A wheel without skulls never loses a point, so it takes any goal the field does (`SLOT_MAX_GOAL`). Don't turn the reach into a cap on how long a lock may be
+- The editor won't save a goal past the wheel's reach and says how far the wheel gets; it never rewrites the goal that was typed. A wheel of nothing but skulls has a reach of 0 and can't be saved at all. Drafts arrive through share codes, so `draftRules` swaps a wheel with no reach for the fair preset and `draftToSpec` brings the goal down to the reach (`clampGoal`): a lock must be one that can end. The flow summary and the estimate go by the goal as it will be played
+- The estimate and the reach both play their spins through `quietSpin`, which shares `lineChange` with `playSpin`, so they can't drift apart from the game
+- **Save, then show.** A spin is drawn, played and saved before a wheel moves (`spin` in `SlotsTask`), so a reload mid-spin brings back its result and can't dodge a skull. The progress saved is the whole `SlotGame` (`{ score, spins, streak, faces, held }`) plus `wallStart`; `readGame` drops a hold that can't be true
+- The wheels follow the canvas-task pattern: animation state in refs, strip transforms written straight to the DOM each frame. A timer shows the result, so a hidden tab (where `requestAnimationFrame` stops) still settles
+- What a spin did to the score pops up large over the row above the line (`.slots-gain`, green for a win, red for a loss) and stays until the next spin; the status line says it in words. Under a picture shown large, the points close the caption in large figures
+- The score is a bar down the right of the wheels (`.slots-meter`), filling from the bottom toward the goal, with the figures in the header above it. When the goal is hidden (`hideTarget`) there is no bar: how full it is would give the goal away
+- Each wheel gets an order of its own in which no two faces of one symbol are neighbours (`wheelOrder`), since they look alike
+- The last wheel runs on when the others promise a line worth `SLOT_TEASE_POINTS` or more (`promised`). Theatre only: its face was drawn with the others
+- **What a machine pays is told in one place** (`SlotPays`, from the rules): the table of symbols and the rules under it. The machine shows it behind its Pays button, and the task editor folded away under the wheel ("What the wheel pays"), where it follows the settings as they change. A symbol the wheel doesn't have is left out
+- Where the stage is wide enough for both, the pays stand to the right of the wheels at a glance (`SlotPaysBrief` in `.slots-side`, shown by a container query on `.slots`, so it is always in the page; `.slots-side-balance` is an empty block of the same width on the left, which keeps the machine in the middle of the stage): each line as its symbols and what it is worth, with no words. Keep it that bare; the rules in words are behind Pays
+- Three of a kind and the jackpot show the symbol's picture large for `SHOWCASE_MS`, which can't be skipped. A result that reaches the goal is held (`CELEBRATE_MS`, or the picture's time) before the task ends
+- The editor's estimate (`slotOdds`) plays the machine with a seeded generator until it has enough spins to go by, and is kept per rules and goal. It counts the time the pictures are up
+- Spins go in the session log through the optional `TaskResult.spins`. The task's start on the device clock (`wallStart`) is saved with the game, for the log's duration
+
+**The first slot machine is still in the code, for locks made with it.** It counted jackpots (three drawn keys) on wheels of a chosen size. A spec with `jackpots` and no `rules` runs `SlotsLegacyTask` on `src/lib/slotsLegacy.ts`, which are frozen: don't build on them, and don't remove them while such a lock could still be open. `TaskRunner`, `PreviewScreen` and the session log tell the two apart with `'rules' in spec`. The flow builder and the log name a machine from its rules (`slotsSummary`): the preset it matches, or a custom wheel. A draft of the old kind (`minJackpots`, `minFaces`) is turned into a point goal of about the same length by `upgradeDraft()` in `tasks.ts`, on its way through `normalizeFlow()`.
 
 ### Wheel of fortune
 
@@ -269,7 +288,7 @@ The `AddMenu` dropdown uses `position: fixed` with coordinates from `getBounding
 ### Task editor
 
 `TaskEditor` shows the same three things for every task, round the task's own fields:
-- **The description** (`KIND_DESC`), under the title: one brief line on how the task is played, and nothing else. What a setting does belongs in that setting's label; how progress is saved, what a reload does and how the task works inside don't belong in the editor at all
+- **The description** (`KIND_DESC`), under the title: one brief line on how the task is played, and nothing else. What a setting does belongs in that setting's label (the slot machine's pay table is long, so it sits in a section that opens); how progress is saved, what a reload does and how the task works inside don't belong in the editor at all
 - **The time estimate**, under the fields and above the buttons, so it stays in view while the fields scroll. `TaskEditor` renders it itself from `estimateTask(draft)` in `src/lib/estimate.ts`, so a task's fields never word an estimate of their own. It is left out while the draft can't be saved
 - An estimate is `exact` (a wait: the time it is set to), `least` (hold, hold still, tap, sequence: a flawless run, which a slip adds to) or `about` (everything else: a typical run). `minMs` and `maxMs` are the ends of the settings' ranges, and `estimateText()` words them the same way for every task
 - A task of chance (slot machine, wheel, blackjack, scratch card, minesweeper, pig) keeps the maths of its estimate in its own module (`slotsEstimate`, `estimateWheel` and so on) and adds a `detail`: the plays to expect and the odds. The other tasks go by rules of thumb, which are constants at the top of `estimate.ts`

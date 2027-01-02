@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estimateTask, estimateText } from './estimate'
+import { presetFaces } from './slots'
 import { newDraft, type TaskDraft } from './tasks'
 import { WHEEL_PRESETS } from './wheel'
 
@@ -99,14 +100,11 @@ describe('estimateTask', () => {
   })
 
   it('says what the time of a task of chance is made of', () => {
-    expect(text('slots')).toBe('about 6 min')
-    expect(detail('slots')).toBe('125 spins on average · jackpot 1 in 125 a spin')
-    expect(text('slots', { minFaces: 5, maxFaces: 10, minJackpots: 1, maxJackpots: 3 })).toBe(
-      'about 6 min to 2.5 h',
-    )
-    expect(detail('slots', { minFaces: 5, maxFaces: 10, minJackpots: 1, maxJackpots: 3 })).toBe(
-      '125–3,000 spins on average · jackpot 1 in 125 to 1 in 1,000 a spin',
-    )
+    expect(text('slots')).toBe('about 5 min')
+    expect(detail('slots')).toBe('85 spins on average · 50% of spins pay')
+    const cruel = { minGoal: 200, maxGoal: 2000, faces: presetFaces('cruel', false), sticky: false, takeAll: true }
+    expect(text('slots', cruel)).toBe('about 4 min to 2 h')
+    expect(detail('slots', cruel)).toBe('67–2,088 spins on average · 39% of spins pay')
     expect(text('blackjack')).toBe('about 2 min')
     expect(detail('blackjack')).toBe('11 hands on average · sound play wins 43%')
     expect(text('blackjack', { minWins: 5, maxWins: 10, onLoss: 'lose-win' })).toBe('about 5–20 min')

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskSpec } from '../lib/tasks'
+import { presetRules, slotRules } from '../lib/slots'
 import { resultTally, specSummary } from './sessionLogModel'
 
 describe('specSummary', () => {
@@ -136,7 +137,21 @@ describe('specSummary', () => {
     ).toBe('hard')
   })
 
-  it('renders slots as jackpots and faces', () => {
+  it('renders slots as the goal, the wheel, the keys and the skulls', () => {
+    const spec: TaskSpec = {
+      kind: 'slots',
+      imageIds: ['a'],
+      goal: 1200,
+      rules: presetRules('cruel', true),
+      random: false,
+    }
+    expect(specSummary(spec)).toBe('1,200 points · cruel wheel · sticky keys · three skulls take all')
+    expect(specSummary({ ...spec, goal: 1, rules: presetRules('kind', false) })).toBe('1 point · kind wheel')
+    const own = slotRules({ cherry: 6, bell: 0, star: 0, diamond: 0, seven: 1, key: 0, skull: 1 }, true, false)
+    expect(specSummary({ ...spec, rules: own })).toBe('1,200 points · custom wheel of 8 · sticky keys')
+  })
+
+  it('renders slots from before the point goal as jackpots and faces', () => {
     const spec: TaskSpec = { kind: 'slots', imageIds: ['a', 'b'], faces: 8, jackpots: 3, random: false }
     expect(specSummary(spec)).toBe('3 jackpots · 8 faces')
     expect(specSummary({ ...spec, jackpots: 1 })).toBe('1 jackpot · 8 faces')

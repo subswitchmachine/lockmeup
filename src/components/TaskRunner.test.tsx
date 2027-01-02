@@ -5,6 +5,7 @@ import type { LockMeta } from '../hooks/useLockbox'
 import { MAZE_DIRS, beside, buildMaze, canGo } from '../lib/maze'
 import { dig, firstPlay, type MinesBoard } from '../lib/mines'
 import { newGrid, packGrid, stamp } from '../lib/scratch'
+import { presetRules } from '../lib/slots'
 import { loadTaskProgress, saveTaskProgress } from '../lib/taskProgressStore'
 import type { TaskSpec } from '../lib/tasks'
 import { TaskRunner } from './TaskRunner'
@@ -182,9 +183,34 @@ describe('TaskRunner', () => {
     expect(onTaskComplete).toHaveBeenCalledWith({ kind: 'wait', durationMs: 3_600_000, errors: 0 })
   })
 
+  const points: TaskSpec = {
+    kind: 'slots',
+    imageIds: ['a', 'b'],
+    goal: 300,
+    rules: presetRules('fair', true),
+    random: true,
+  }
+
+  it('renders the slot machine with its point goal', () => {
+    render(<TaskRunner meta={lock([points])} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeTruthy()
+    expect(screen.getByText('Points 0 / 300')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Pays' })).toBeTruthy()
+  })
+
+  it('hides a random point goal when hideMode is hide-random', () => {
+    const meta: LockMeta = {
+      ...lock([points]),
+      options: { ...baseOptions, hideMode: 'hide-random' },
+    }
+    render(<TaskRunner meta={meta} now={0} timeVerified onTaskComplete={vi.fn()} />)
+    expect(screen.getByText('Points 0')).toBeTruthy()
+  })
+
+  // A lock made before the point goal: it has to stay playable as it was.
   const slots: TaskSpec = { kind: 'slots', imageIds: ['a', 'b'], faces: 3, jackpots: 4, random: true }
 
-  it('renders the slot machine with its jackpot target', () => {
+  it('renders the first slot machine for a lock made with it', () => {
     render(<TaskRunner meta={lock([slots])} now={0} timeVerified onTaskComplete={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Spin' })).toBeTruthy()
     expect(screen.getByText('Jackpots 0 / 4')).toBeTruthy()

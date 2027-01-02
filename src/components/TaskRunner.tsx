@@ -10,6 +10,7 @@ import { FocusTask } from './FocusTask'
 import { TapTask } from './TapTask'
 import { SequenceTask } from './SequenceTask'
 import { SteadyTask } from './SteadyTask'
+import { SlotsLegacyTask } from './SlotsLegacyTask'
 import { SlotsTask } from './SlotsTask'
 import { BlackjackTask } from './BlackjackTask'
 import { ScratchTask } from './ScratchTask'
@@ -236,19 +237,33 @@ export function TaskRunner({ meta, onTaskComplete, now, timeVerified }: TaskRunn
         </div>
       )
     case 'slots':
+      // A lock from before the point goal has no rules: it runs the machine it was made for.
       return (
         <div className="task-runner">
-          <SlotsTask
-            key={key}
-            imageIds={current.imageIds}
-            faces={current.faces}
-            jackpots={current.jackpots}
-            hideTarget={shouldHideTimer(current.random)}
-            persistKey={persistKey}
-            nextLabel={nextLabel}
-            // A slot machine has no mistakes to count; its log entry is the spins.
-            onComplete={(spins) => finish(0, { spins })}
-          />
+          {'rules' in current ? (
+            <SlotsTask
+              key={key}
+              imageIds={current.imageIds}
+              goal={current.goal}
+              rules={current.rules}
+              hideTarget={shouldHideTimer(current.random)}
+              persistKey={persistKey}
+              nextLabel={nextLabel}
+              // A slot machine has no mistakes to count; its log entry is the spins.
+              onComplete={(spins, elapsedMs) => finish(0, { spins }, elapsedMs)}
+            />
+          ) : (
+            <SlotsLegacyTask
+              key={key}
+              imageIds={current.imageIds}
+              faces={current.faces}
+              jackpots={current.jackpots}
+              hideTarget={shouldHideTimer(current.random)}
+              persistKey={persistKey}
+              nextLabel={nextLabel}
+              onComplete={(spins) => finish(0, { spins })}
+            />
+          )}
         </div>
       )
     case 'wheel':

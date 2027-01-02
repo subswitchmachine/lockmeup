@@ -41,7 +41,16 @@ import {
   type ScratchCoin,
   type ScratchSpeed,
 } from './scratch'
-import { clampFaces } from './slots'
+import {
+  SLOT_DEFAULT_GOAL,
+  SLOT_SYMBOLS,
+  clampGoal,
+  draftRules,
+  legacyGoal,
+  presetFaces,
+  type SlotFaces,
+  type SlotRules,
+} from './slots'
 import { UNIT_MS, UNIT_SHORT, type DurationUnit } from './time'
 import {
   WHEEL_PRESETS,
@@ -207,6 +216,11 @@ export type TaskSpec =
       slideMs: number | null
     }
   | {
+      /**
+       * The first slot machine: three keys for a jackpot. No new lock gets
+       * one, but a lock made with it has to stay playable (`SlotsLegacyTask`).
+       * It is told from the machine below by having no `rules`.
+       */
       kind: 'slots'
       /** Pool images on the wheels. The jackpot face is drawn, not an image. */
       imageIds: string[]
@@ -215,6 +229,20 @@ export type TaskSpec =
       /** Jackpots needed to finish. */
       jackpots: number
       /** Whether `jackpots` was drawn from a range (drives hide-random). */
+      random: boolean
+    }
+  | {
+      kind: 'slots'
+      /** One picture per symbol, in the order of `SLOT_SYMBOLS`. */
+      imageIds: string[]
+      /** Points needed to finish. */
+      goal: number
+      /**
+       * The faces on a wheel and what every line pays, as they were at lock
+       * time: the task plays by these alone.
+       */
+      rules: SlotRules
+      /** Whether `goal` was drawn from a range (drives hide-random). */
       random: boolean
     }
   | {
@@ -442,12 +470,16 @@ export type TaskDraft =
     }
   | {
       kind: 'slots'
-      jackpotsRandom: boolean
-      minJackpots: number
-      maxJackpots: number
-      facesRandom: boolean
-      minFaces: number
-      maxFaces: number
+      goalRandom: boolean
+      /** Points to reach. */
+      minGoal: number
+      maxGoal: number
+      /** How many faces of a wheel show each symbol. */
+      faces: SlotFaces
+      /** Whether a key that lands stays put for the next spin. */
+      sticky: boolean
+      /** Whether three skulls take the whole score, where they otherwise take half. */
+      takeAll: boolean
     }
   | {
       kind: 'wheel'
@@ -625,12 +657,12 @@ export function newDraft(kind: TaskDraft['kind']): TaskDraft {
     case 'slots':
       return {
         kind,
-        jackpotsRandom: false,
-        minJackpots: 1,
-        maxJackpots: 1,
-        facesRandom: false,
-        minFaces: 5,
-        maxFaces: 5,
+        goalRandom: false,
+        minGoal: SLOT_DEFAULT_GOAL,
+        maxGoal: SLOT_DEFAULT_GOAL,
+        faces: presetFaces('fair', true),
+        sticky: true,
+        takeAll: false,
       }
     case 'wheel':
       return {
@@ -767,7 +799,31 @@ function normalizeDraft(raw: unknown): TaskDraft | null {
   if (!isRecord(raw) || typeof raw.kind !== 'string') return null
   // An unknown kind falls out of `newDraft`'s switch.
   const base = newDraft(raw.kind as TaskDraft['kind']) as TaskDraft | undefined
-  return base ? (fillDefaults(base, raw) as TaskDraft) : null
+  return base ? (fillDefaults(base, upgradeDraft(raw)) as TaskDraft) : null
+}
+
+/**
+ * A stored draft in the fields its kind has today, where those have changed.
+ * The slot machine used to count jackpots on wheels of a chosen size: such a
+ * draft gets the point goal that takes about as long.
+ */
+function upgradeDraft(raw: Record<string, unknown>): Record<string, unknown> {
+  if (raw.kind !== 'slots' || typeof raw.minGoal === 'number') return raw
+  const num = (v: unknown, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? v : fallback
+  if (typeof raw.minJackpots !== 'number' && typeof raw.minFaces !== 'number') return raw
+  const a = legacyGoal(num(raw.minFaces, 5), num(raw.minJackpots, 1))
+  const b = legacyGoal(num(raw.maxFaces, num(raw.minFaces, 5)), num(raw.maxJackpots, num(raw.minJackpots, 1)))
+  const out: Record<string, unknown> = {
+    ...raw,
+    goalRandom: a !== b,
+    minGoal: Math.min(a, b),
+    maxGoal: Math.max(a, b),
+  }
+  for (const old of ['jackpotsRandom', 'minJackpots', 'maxJackpots', 'facesRandom', 'minFaces', 'maxFaces']) {
+    delete out[old]
+  }
+  return out
 }
 
 function normalizeChild(raw: unknown): FlowChild | null {
@@ -1004,15 +1060,16 @@ export function draftToSpec(draft: TaskDraft, pools?: string[]): TaskSpec {
       }
     }
     case 'slots': {
-      // Clamped here because a draft can arrive through a share code, and the
-      // odds are cubic in the face count.
-      const faces = clampFaces(randInt(draft.minFaces, draft.maxFaces))
+      // Read and clamped here because a draft can arrive through a share code:
+      // a wheel that never pays, or a goal past what a wheel can reach, would
+      // make a lock that can't end.
+      const rules = draftRules(draft)
       return {
         kind: 'slots',
-        imageIds: pickDistinctImages(faces - 1, pools),
-        faces,
-        jackpots: Math.max(1, randInt(draft.minJackpots, draft.maxJackpots)),
-        random: draft.minJackpots !== draft.maxJackpots,
+        imageIds: pickDistinctImages(SLOT_SYMBOLS.length, pools),
+        goal: clampGoal(randInt(draft.minGoal, draft.maxGoal), rules),
+        rules,
+        random: draft.minGoal !== draft.maxGoal,
       }
     }
     case 'wheel': {

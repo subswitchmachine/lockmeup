@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { presetFaces } from '../lib/slots'
 import { newDraft, type TaskDraft } from '../lib/tasks'
 import { TaskEditor } from './TaskEditor'
 
@@ -125,29 +126,263 @@ describe('TaskEditor', () => {
     expect(estimateTime()).toBeNull()
   })
 
-  it('shows the odds and expected spins for a slot machine', () => {
-    render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
-    expect(screen.getByRole('heading', { name: 'Slot machine' })).toBeTruthy()
-    expect(estimateTime()).toBe('about 6 min')
-    expect(estimateDetail()).toBe('125 spins on average · jackpot 1 in 125 a spin')
-  })
+  describe('slot machine', () => {
+    // The goal is the first number field; the wheel's counts come after it.
+    const goal = () => screen.getAllByRole('spinbutton')[0] as HTMLInputElement
+    const count = (symbol: string) => screen.getByRole('spinbutton', { name: symbol }) as HTMLInputElement
+    // Typed, then committed as when the field is left (see flowControls.test).
+    const setCount = (symbol: string, value: number) => {
+      const input = count(symbol)
+      fireEvent.input(input, { target: { value: String(value) } })
+      fireEvent(input, new Event('change', { bubbles: true }))
+    }
+    const preset = (name: string) => screen.getByRole('button', { name })
+    const save = (onSave: ReturnType<typeof vi.fn>) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      return onSave.mock.calls[0][0]
+    }
 
-  it('updates the slot machine odds when the face count changes', () => {
-    const onSave = vi.fn()
-    render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '10' } })
-    expect(estimateTime()).toBe('about 50 min')
-    expect(estimateDetail()).toBe('1,000 spins on average · jackpot 1 in 1,000 a spin')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(onSave.mock.calls[0][0]).toMatchObject({ kind: 'slots', minFaces: 10, maxFaces: 10 })
-  })
+    it('shows the spins to expect and how often one pays', () => {
+      render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+      expect(screen.getByRole('heading', { name: 'Slot machine' })).toBeTruthy()
+      expect(estimateTime()).toBe('about 5 min')
+      expect(estimateDetail()).toBe('85 spins on average · 50% of spins pay')
+    })
 
-  it('offers a range of faces when the slot machine faces are random', () => {
-    const draft: TaskDraft = { ...newDraft('slots'), facesRandom: true, minFaces: 5, maxFaces: 10 }
-    render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
-    expect(screen.getAllByRole('combobox')).toHaveLength(2)
-    expect(estimateTime()).toBe('about 6–50 min')
-    expect(estimateDetail()).toBe('125–1,000 spins on average · jackpot 1 in 125 to 1 in 1,000 a spin')
+    it('shows the wheel as a count for every symbol, and which preset it is', () => {
+      render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+      expect(count('cherries').value).toBe('4')
+      expect(count('sevens').value).toBe('1')
+      expect(count('skulls').value).toBe('2')
+      expect(screen.getByText('Faces (16 a wheel)')).toBeTruthy()
+      expect(preset('Fair').getAttribute('aria-pressed')).toBe('true')
+      expect(preset('Kind').getAttribute('aria-pressed')).toBe('false')
+      expect(preset('Cruel').getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('fills the wheel in from a preset, with what three skulls take', () => {
+      const onSave = vi.fn()
+      render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
+      fireEvent.click(preset('Cruel'))
+      expect(count('skulls').value).toBe('3')
+      expect(preset('Cruel').getAttribute('aria-pressed')).toBe('true')
+      expect(estimateTime()).toBe('about 11 min')
+      expect(estimateDetail()).toBe('193 spins on average · 41% of spins pay')
+      expect(save(onSave)).toMatchObject({
+        kind: 'slots',
+        faces: presetFaces('cruel', true),
+        takeAll: true,
+        minGoal: 500,
+      })
+    })
+
+    it('lets the faces of a symbol be set by hand, which is no preset any more', () => {
+      const onSave = vi.fn()
+      render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
+      const before = estimateDetail()
+      setCount('skulls', 5)
+      expect(screen.getByText('Faces (19 a wheel)')).toBeTruthy()
+      expect(estimateDetail()).not.toBe(before)
+      for (const name of ['Kind', 'Fair', 'Cruel']) {
+        expect(preset(name).getAttribute('aria-pressed')).toBe('false')
+      }
+      expect(save(onSave)).toMatchObject({ faces: { ...presetFaces('fair', true), skull: 5 } })
+    })
+
+    it('lets a symbol be taken off the wheel altogether', () => {
+      const onSave = vi.fn()
+      render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
+      setCount('skulls', 0)
+      expect(screen.getByText('Faces (14 a wheel)')).toBeTruthy()
+      expect(save(onSave).faces.skull).toBe(0)
+    })
+
+    it('stops a wheel at the faces it can carry', () => {
+      render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+      setCount('cherries', 500)
+      // Twelve of a symbol at most.
+      expect(count('cherries').value).toBe('12')
+      setCount('bells', 500)
+      // Twenty-four on the wheel at most: the fair wheel's other faces leave room for three.
+      expect(count('bells').value).toBe('3')
+      expect(screen.getByText('Faces (24 a wheel)')).toBeTruthy()
+    })
+
+    it('has three skulls take everything when asked, on any wheel', () => {
+      const onSave = vi.fn()
+      render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Take every point, not half' }))
+      // The wheel is still the fair one: the preset only went with half.
+      expect(count('skulls').value).toBe('2')
+      expect(preset('Fair').getAttribute('aria-pressed')).toBe('false')
+      expect(save(onSave)).toMatchObject({ faces: presetFaces('fair', true), takeAll: true })
+    })
+
+    it('gives a preset its second key when keys are set not to stick', () => {
+      const onSave = vi.fn()
+      render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
+      fireEvent.click(screen.getByRole('checkbox', { name: 'A key that lands stays for the next spin' }))
+      expect(count('keys').value).toBe('2')
+      expect(count('cherries').value).toBe('3')
+      expect(preset('Fair').getAttribute('aria-pressed')).toBe('true')
+      expect(save(onSave)).toMatchObject({ sticky: false, faces: presetFaces('fair', false) })
+    })
+
+    it('leaves a wheel of the user\'s own alone when the keys are changed', () => {
+      const onSave = vi.fn()
+      render(<TaskEditor initial={newDraft('slots')} onSave={onSave} onCancel={vi.fn()} />)
+      setCount('skulls', 4)
+      fireEvent.click(screen.getByRole('checkbox', { name: 'A key that lands stays for the next spin' }))
+      expect(count('keys').value).toBe('1')
+      expect(save(onSave)).toMatchObject({ sticky: false, faces: { ...presetFaces('fair', true), skull: 4 } })
+    })
+
+    it('takes a goal that makes for a very long lock', () => {
+      const onSave = vi.fn()
+      const draft: TaskDraft = { ...newDraft('slots'), minGoal: 15_000, maxGoal: 15_000 }
+      render(<TaskEditor initial={draft} onSave={onSave} onCancel={vi.fn()} />)
+      expect(screen.getByText('Points to reach')).toBeTruthy()
+      expect(goal().value).toBe('15000')
+      expect(estimateTime()).toBe('about 6.6 h')
+      expect(save(onSave)).toMatchObject({ minGoal: 15_000, maxGoal: 15_000 })
+    })
+
+    it('will not save a goal the wheel\'s skulls keep out of reach, and never rewrites it', () => {
+      const draft: TaskDraft = { ...newDraft('slots'), minGoal: 15_000, maxGoal: 15_000 }
+      render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+      fireEvent.click(preset('Cruel'))
+      expect(
+        screen.getByText(
+          'This wheel loses points too fast to get to 15,000: it tops out around 3,900. Lower the goal, or give the wheel fewer skulls.',
+        ),
+      ).toBeTruthy()
+      expect(goal().value).toBe('15000')
+      expect(saveButton().disabled).toBe(true)
+      expect(estimateTime()).toBeNull()
+      // Fewer skulls, and the same goal can be got to again.
+      fireEvent.click(preset('Fair'))
+      expect(screen.queryByText(/loses points too fast/)).toBeNull()
+      expect(saveButton().disabled).toBe(false)
+    })
+
+    it('goes by the far end of a goal range', () => {
+      const draft: TaskDraft = { ...newDraft('slots'), goalRandom: true, minGoal: 100, maxGoal: 50_000 }
+      render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+      expect(screen.getByText(/loses points too fast to get to 50,000/)).toBeTruthy()
+      expect(saveButton().disabled).toBe(true)
+    })
+
+    it('takes any goal on a wheel without skulls', () => {
+      const draft: TaskDraft = { ...newDraft('slots'), minGoal: 1_000_000, maxGoal: 1_000_000 }
+      render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+      expect(saveButton().disabled).toBe(true)
+      setCount('skulls', 0)
+      expect(saveButton().disabled).toBe(false)
+      expect(estimateTime()).not.toBeNull()
+    })
+
+    it('will not save a wheel that is nearly all skulls, and says how far it gets', () => {
+      render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+      for (const symbol of ['bells', 'stars', 'diamonds', 'sevens', 'keys']) setCount(symbol, 0)
+      setCount('cherries', 1)
+      setCount('skulls', 11)
+      expect(screen.getByText(/loses points too fast to get to 500: it tops out around 10\./)).toBeTruthy()
+      expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+      setCount('cherries', 0)
+      expect(screen.getByText(/This wheel hardly ever pays/)).toBeTruthy()
+      expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+      expect(estimateTime()).toBeNull()
+      // Back to a wheel that can be played.
+      fireEvent.click(preset('Kind'))
+      expect(screen.queryByText(/hardly ever pays/)).toBeNull()
+      expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    describe('what the wheel pays', () => {
+      const pays = () => document.querySelector('details.slots-pays-details') as HTMLDetailsElement
+      const row = (symbol: string) =>
+        [...pays().querySelectorAll('tbody tr')]
+          .find((tr) => tr.querySelector('th')?.textContent?.trim().endsWith(symbol))
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? null
+
+      it('is folded away until it is asked for', () => {
+        render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+        expect(pays().open).toBe(false)
+        expect(pays().querySelector('summary')?.textContent).toBe('What the wheel pays')
+      })
+
+      it('gives every symbol its faces and what two and three of it pay', () => {
+        render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+        const cells = (symbol: string) =>
+          [...pays().querySelectorAll('tbody tr')]
+            .find((tr) => tr.querySelector('th')?.textContent?.trim().endsWith(symbol))
+            ?.querySelectorAll('td')
+        const values = (symbol: string) => [...(cells(symbol) ?? [])].map((td) => td.textContent)
+        expect(values('cherry')).toEqual(['4', '1', '10'])
+        expect(values('bell')).toEqual(['3', '2', '20'])
+        expect(values('star')).toEqual(['3', '4', '40'])
+        expect(values('diamond')).toEqual(['2', '8', '80'])
+        expect(values('seven')).toEqual(['1', '25', '200'])
+        expect(values('key')).toEqual(['1', 'wild', '500'])
+        expect(values('skull')).toEqual(['2', '−50', 'lose half'])
+      })
+
+      it('says that keys are wild, what a skull costs and how wins in a row pay', () => {
+        render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+        const text = pays().textContent ?? ''
+        expect(text).toContain('A key is wild: it stands in for any symbol')
+        expect(text).toContain('A key that lands stays put for the next spin.')
+        expect(text).toContain('A skull voids the line and costs 10 points.')
+        expect(text).toContain('the second pays double, and every one after it ×3')
+      })
+
+      it('follows the settings as they change', () => {
+        render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Take every point, not half' }))
+        expect(row('skull')).toContain('lose all')
+        fireEvent.click(screen.getByRole('checkbox', { name: 'A key that lands stays for the next spin' }))
+        expect(pays().textContent).not.toContain('stays put')
+        setCount('sevens', 0)
+        expect(row('seven')).toBeNull()
+        setCount('keys', 0)
+        expect(pays().textContent).not.toContain('wild')
+      })
+
+      it('is left out while the wheel is empty', () => {
+        render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+        for (const symbol of ['cherries', 'bells', 'stars', 'diamonds', 'sevens', 'keys', 'skulls']) {
+          setCount(symbol, 0)
+        }
+        expect(pays()).toBeNull()
+      })
+    })
+
+    it('will not save an empty wheel', () => {
+      render(<TaskEditor initial={newDraft('slots')} onSave={vi.fn()} onCancel={vi.fn()} />)
+      for (const symbol of ['cherries', 'bells', 'stars', 'diamonds', 'sevens', 'keys', 'skulls']) {
+        setCount(symbol, 0)
+      }
+      expect(screen.getByText('Put at least one face on the wheel.')).toBeTruthy()
+      expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('shows a draft from a share code with values the fields lack', () => {
+      const draft = {
+        ...newDraft('slots'),
+        minGoal: 1e9,
+        maxGoal: 1e9,
+        faces: { cherry: 99, key: 2.5, skull: 'lots' },
+        sticky: 'yes',
+      } as unknown as TaskDraft
+      render(<TaskEditor initial={draft} onSave={vi.fn()} onCancel={vi.fn()} />)
+      expect(count('cherries').value).toBe('12')
+      expect(count('keys').value).toBe('2')
+      expect(count('skulls').value).toBe('0')
+      // No skulls came through, so any goal goes: the field only holds it to what it can show.
+      expect(goal().value).toBe('1000000')
+      expect(estimateTime()).not.toBeNull()
+    })
   })
 
   it('shows the win rate and the hands to expect for blackjack', () => {

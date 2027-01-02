@@ -2,7 +2,7 @@
  * The time estimate every task editor shows, in one shape for every task.
  *
  * A task's own module works out the numbers where there is real maths to do
- * (the odds of a jackpot, the hands a blackjack target takes). This module
+ * (the spins a point goal takes, the hands a blackjack target takes). This module
  * turns them into a `TaskEstimate`, and holds the rules of thumb for the tasks
  * whose time depends on the player alone. Those are rough by nature: they are
  * here so a designer can tell a two-minute task from a two-hour one.
@@ -15,7 +15,7 @@ import { minesEstimate } from './mines'
 import { pigEstimate } from './pig'
 import { rotateGrid } from './rotate'
 import { scratchEstimate } from './scratch'
-import { SLOT_SECONDS_PER_SPIN, slotsEstimate } from './slots'
+import { slotsEstimate } from './slots'
 import { MISMATCH_MS, SEQUENCE_FLASH_MS, type SteadyDifficulty, type TaskDraft } from './tasks'
 import { UNIT_MS, roughDuration, roughRange, type DurationUnit } from './time'
 import { WHEEL_RESULT_MS, WHEEL_SPIN_MS, estimateWheel } from './wheel'
@@ -183,14 +183,11 @@ export function estimateTask(d: TaskDraft): TaskEstimate {
     }
     case 'slots': {
       const e = slotsEstimate(d)
-      const odds = (n: number) => `1 in ${n.toLocaleString('en-US')}`
-      const jackpot =
-        e.minOdds === e.maxOdds ? odds(e.minOdds) : `${odds(e.minOdds)} to ${odds(e.maxOdds)}`
       return {
         kind: 'about',
-        minMs: e.minSpins * SLOT_SECONDS_PER_SPIN * 1000,
-        maxMs: e.maxSpins * SLOT_SECONDS_PER_SPIN * 1000,
-        detail: `${tally(e.minSpins, e.maxSpins, 'spin')} on average · jackpot ${jackpot} a spin`,
+        minMs: e.minMs,
+        maxMs: e.maxMs,
+        detail: `${tally(e.minSpins, e.maxSpins, 'spin')} on average · ${percent(e.pays)} of spins pay`,
       }
     }
     case 'wheel': {

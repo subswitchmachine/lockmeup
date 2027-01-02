@@ -18,6 +18,7 @@ import type { SharedConfig } from '../lib/shareConfig'
 import {
   newDraft,
   newFlowId,
+  normalizeFlow,
   type FlowItem,
   type HideMode,
   type MaxTotalDraft,
@@ -71,11 +72,14 @@ export function useFlowDesign(ready: boolean): FlowDesign {
   }, [loadedConfig])
 
   const loadConfig = useCallback((config: SharedConfig) => {
-    setItems(config.items)
+    // A code can be older than the fields its tasks have today (the slot
+    // machine's point goal, for one), so its drafts are brought up to date.
+    const items = normalizeFlow(config.items)
+    setItems(items)
     setHideMode(config.hideMode)
     setShuffle(config.shuffle)
     if (config.pools) setPools(config.pools)
-    setLoadedConfig(config)
+    setLoadedConfig({ ...config, items })
   }, [])
 
   const clearConfig = useCallback(() => {

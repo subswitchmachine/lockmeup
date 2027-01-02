@@ -15,6 +15,7 @@ import { SequenceTask } from './SequenceTask'
 import { JigsawTask2 } from './JigsawTask2'
 import { MemoryTask } from './MemoryTask'
 import { SlidingTask } from './SlidingTask'
+import { SlotsLegacyTask } from './SlotsLegacyTask'
 import { SlotsTask } from './SlotsTask'
 import { SteadyTask } from './SteadyTask'
 import { TimedWait } from './TimedWait'
@@ -196,14 +197,25 @@ function PreviewBody({ spec, onExit }: { spec: TaskSpec; onExit: () => void }) {
     case 'slots':
       return (
         <div className="task-runner">
-          <SlotsTask
-            imageIds={spec.imageIds}
-            faces={spec.faces}
-            jackpots={spec.jackpots}
-            hideTarget={false}
-            nextLabel={nextLabel}
-            onComplete={onExit}
-          />
+          {'rules' in spec ? (
+            <SlotsTask
+              imageIds={spec.imageIds}
+              goal={spec.goal}
+              rules={spec.rules}
+              hideTarget={false}
+              nextLabel={nextLabel}
+              onComplete={onExit}
+            />
+          ) : (
+            <SlotsLegacyTask
+              imageIds={spec.imageIds}
+              faces={spec.faces}
+              jackpots={spec.jackpots}
+              hideTarget={false}
+              nextLabel={nextLabel}
+              onComplete={onExit}
+            />
+          )}
         </div>
       )
     case 'wheel':

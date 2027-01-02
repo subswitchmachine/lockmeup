@@ -1383,6 +1383,463 @@
   }
 }
 
+/* ---- Slot machine: the point machine (SlotsTask) ----
+   The rules above are shared with the first machine (SlotsLegacyTask). What
+   follows is only for the one with symbols and a score. */
+
+/* One more row under the wheels, for the multiplier. `--side` is the room the
+   pay table takes beside the machine, where it is shown. */
+.slots-body.points {
+  --side: 0px;
+  --cell: max(44px, min(calc((100cqw - 44px - var(--side)) / 3), calc((100cqh - 168px) / 3), 190px));
+}
+
+.slots-status.loss {
+  color: var(--fail);
+  font-weight: 700;
+}
+
+.slots-cell.sym {
+  position: relative;
+}
+
+/* The symbol on a face: a chip in its corner, so two symbols that share a
+   picture can still be told apart. */
+.slots-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max(20px, calc(var(--cell) * 0.3));
+  height: max(20px, calc(var(--cell) * 0.3));
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  font-size: max(12px, calc(var(--cell) * 0.18));
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.slots-badge.seven {
+  color: #d3202a;
+  font-weight: 900;
+  font-style: italic;
+  font-size: max(14px, calc(var(--cell) * 0.22));
+}
+
+.slots-badge.skull {
+  background: #2a2a2e;
+}
+
+/* No picture to show: the symbol is the face. */
+.slots-cell.bare .slots-badge {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  box-shadow: none;
+  background: var(--panel);
+  font-size: calc(var(--cell) * 0.5);
+}
+
+.slots-cell.bare .slots-badge.skull {
+  background: #2a2a2e;
+}
+
+/* A key that has just landed stays where it is for the next spin. */
+.slots-wheel.held {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-border);
+}
+
+.slots-held {
+  position: absolute;
+  left: 50%;
+  bottom: calc(33.33% + 8px);
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.slots-machine.loss .slots-payline {
+  border-color: var(--fail);
+  box-shadow: 0 0 22px 3px color-mix(in srgb, var(--fail) 45%, transparent);
+}
+
+/* What a spin did to the score, large, over the row above the line. */
+.slots-gain {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(10px + var(--cell) * 0.5);
+  transform: translate(-50%, -50%);
+  padding: 0.08em 0.5em;
+  border-radius: 999px;
+  background: var(--pass);
+  color: #fff;
+  font-size: clamp(24px, calc(var(--cell) * 0.4), 72px);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  animation: slots-gain-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.slots-gain.loss {
+  background: var(--fail);
+}
+
+@keyframes slots-gain-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slots-gain {
+    animation: none;
+  }
+}
+
+/* The same points close the caption under a picture shown large. */
+.slots-showcase .slots-showcase-caption {
+  font-size: 16px;
+}
+
+.slots-showcase-caption strong {
+  margin-left: 0.2em;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--pass);
+  vertical-align: -0.08em;
+}
+
+/* The wheels, with the score as a bar down their right side. */
+.slots-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.slots-row .slots-machine {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Room for the bar and the gap before it. */
+.slots-body.points.metered {
+  --cell: max(44px, min(calc((100cqw - 68px - var(--side)) / 3), calc((100cqh - 168px) / 3), 190px));
+  width: calc(var(--cell) * 3 + 68px);
+}
+
+.slots-meter {
+  position: relative;
+  flex: none;
+  width: 14px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+/* Fills from the bottom as the score nears the goal, and sinks when a skull takes points. */
+.slots-meter-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--accent);
+  transition: height 0.6s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slots-meter-fill {
+    transition: none;
+  }
+}
+
+/* What the next win is multiplied by. */
+.slots-streak {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.slots-pip {
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+  transition: background 0.2s, color 0.2s, opacity 0.2s;
+}
+
+.slots-pip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+
+.slots-pays-open {
+  grid-column: 1;
+  justify-self: start;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+/* The pay table: over the whole task until it is closed. */
+.slots-pays {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--bg);
+  animation: jigsaw-fade-in 0.2s ease forwards;
+}
+
+.slots-paytable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.slots-paytable table {
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slots-paytable th,
+.slots-paytable td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.slots-paytable thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.slots-paytable th:first-child {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.slots-paytable tbody th {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* In the table the chip sits in the line of text, at a fixed size. */
+.slots-paytable .slots-badge {
+  position: static;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+.slots-paytable .slots-badge.seven {
+  font-size: 16px;
+}
+
+.slots-paytable ul {
+  max-width: 420px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  text-align: left;
+}
+
+.slots-pays button {
+  flex: none;
+}
+
+/* The pays at a glance to the right of the machine, where the stage is wide
+   enough without the wheels giving anything up. The machine stays in the
+   middle of the stage: an empty block as wide as the pays stands on its left. */
+.slots-side,
+.slots-side-balance {
+  display: none;
+}
+
+/* 1226px: the machine at its widest, and the pays' width on each side of it,
+   so a window 1280px wide has room. */
+@container (min-width: 1226px) {
+  .slots-side {
+    display: block;
+    flex: none;
+    width: 270px;
+    margin-left: 24px;
+    max-height: 100cqh;
+    overflow-y: auto;
+  }
+
+  .slots-side-balance {
+    display: block;
+    flex: none;
+    width: 294px;
+  }
+
+  /* The room taken on both sides. */
+  .slots-body.points,
+  .slots-body.points.metered {
+    --side: 588px;
+  }
+}
+
+/* A line to a row: the symbols that make it, then what it is worth. Two of a
+   symbol on the left, three on the right. */
+.slots-brief {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 10px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slots-brief li {
+  display: contents;
+}
+
+.slots-combo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-h);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.slots-combo-symbols {
+  display: flex;
+  gap: 3px;
+}
+
+/* Here the chip sits in the line, at a fixed size. */
+.slots-brief .slots-badge {
+  position: static;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+}
+
+.slots-brief .slots-badge.seven {
+  font-size: 17px;
+}
+
+/* The same table in the task editor, folded away under the wheel. */
+.slots-pays-details summary {
+  width: fit-content;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.slots-pays-details summary:hover {
+  color: var(--text-h);
+}
+
+.slots-pays-details .slots-paytable {
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.slots-pays-details table {
+  font-size: 13px;
+}
+
+.slots-pays-details th,
+.slots-pays-details td {
+  padding: 4px 10px;
+}
+
+.slots-pays-details th:first-child {
+  padding-left: 0;
+}
+
+.slots-pays-details ul {
+  max-width: none;
+}
+
+/* The slot machine's wheel in the task editor: a count for every symbol. */
+.slots-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.slots-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-h);
+}
+
+.modal-row-controls .slots-face input[type='number'] {
+  width: 58px;
+}
+
+.slots-glyph.seven {
+  color: #d3202a;
+  font-weight: 900;
+  font-style: italic;
+}
+
+/* The preset the wheel is, if it is one. */
+.wheel-preset[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
 /* ---- Blackjack task ---- */
 .bj {
   position: relative;
@@ -3470,6 +3927,11 @@
 
 .modal-row-controls input[type='number'] {
   width: 80px;
+}
+
+/* A long option can't push a list out of its row. */
+.modal-row-controls select {
+  max-width: 100%;
 }
 
 .modal-actions {

@@ -2,6 +2,7 @@ import { mazeSummary } from '../lib/maze'
 import { minesSummary } from '../lib/mines'
 import { pigSummary } from '../lib/pig'
 import { scratchSummary } from '../lib/scratch'
+import { slotsSummary } from '../lib/slots'
 import type { TaskResult, TaskSpec } from '../lib/tasks'
 import { formatRemaining, formatShort } from '../lib/time'
 import { historyText, tallySpins, wheelCapped, wheelWaitMs } from '../lib/wheel'
@@ -66,7 +67,11 @@ export function specSummary(spec: TaskSpec): string {
     case 'steady':
       return spec.difficulty
     case 'slots':
-      return `${spec.jackpots} ${spec.jackpots === 1 ? 'jackpot' : 'jackpots'} · ${spec.faces} faces`
+      // A log from before the point goal holds the first machine's settings.
+      if (!('rules' in spec)) {
+        return `${spec.jackpots} ${spec.jackpots === 1 ? 'jackpot' : 'jackpots'} · ${spec.faces} faces`
+      }
+      return `${spec.goal.toLocaleString('en-US')} ${spec.goal === 1 ? 'point' : 'points'} · ${slotsSummary(spec.rules)}`
     case 'wheel': {
       // The landings, then what they came to. The spin count is the tally.
       const tally = tallySpins(spec.segments, spec.landed, spec.spins)

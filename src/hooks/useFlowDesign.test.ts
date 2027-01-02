@@ -123,6 +123,18 @@ describe('useFlowDesign', () => {
       expect(result.current.loadedConfig?.name).toBe('Weekend')
     })
 
+    it('brings tasks from an older code up to date', () => {
+      // A slot machine as a code from before the point goal carries it.
+      const old = { kind: 'slots', minJackpots: 1, maxJackpots: 1, minFaces: 5, maxFaces: 5 }
+      const { result } = load()
+      act(() =>
+        result.current.loadConfig({ ...config(), items: [task(old as unknown as TaskDraft)] }),
+      )
+      const [item] = result.current.items
+      expect(item).toMatchObject({ type: 'task', task: { kind: 'slots', minGoal: 750, maxGoal: 750 } })
+      expect(result.current.loadedConfig!.items).toBe(result.current.items)
+    })
+
     it('is still loaded after a reload, hidden if it was hidden', () => {
       const first = load()
       act(() => first.result.current.loadConfig(config()))

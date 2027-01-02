@@ -22,6 +22,22 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2027-01-01-slots-points',
+    date: '1 January 2027',
+    changes: [
+      {
+        title: 'Slot machine: points in place of jackpots',
+        detail:
+          'The slot machine now plays to a point goal. Every picture on the wheels carries a symbol, and all faces of one symbol show the same picture. Three of a symbol pay, two pay a little, and a seven is worth twenty times a cherry. A key is wild and three keys are the jackpot. A skull voids the line and costs points, and three skulls take a large share of your score. Wins in a row pay double, then triple. You choose the goal and build the wheel: how many faces each symbol has, by hand or starting from one of three wheels (kind, fair and cruel, which differ in their skulls). You also choose whether a key that lands stays put for the next spin, and whether three skulls take half your score or all of it. The goal can be as high as you like, but not so high that the skulls on the wheel would keep it out of reach for good: the editor says how far a wheel gets. The Pays button on the machine lists what every line is worth. A spin is now saved before the wheels move, so reloading cannot undo it.',
+      },
+      {
+        title: 'Slot machine: sessions and designs from before',
+        detail:
+          'A session locked with the old slot machine carries on with it, jackpots and all. A saved design or a share code with an old slot machine is given the point goal that takes about as long.',
+      },
+    ],
+  },
+  {
     id: '2026-12-31-estimate',
     date: '31 December 2026',
     changes: [
